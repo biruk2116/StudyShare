@@ -57,7 +57,8 @@ class _SignupScreenState extends State<SignupScreen> {
       child: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final compact = constraints.maxHeight < 740 ||
+            final compact =
+                constraints.maxHeight < 740 ||
                 MediaQuery.sizeOf(context).width < 360;
             final tiny = constraints.maxHeight < 650;
             final horizontalPadding = MediaQuery.sizeOf(context).width < 360
@@ -292,7 +293,10 @@ class _SignupScreenState extends State<SignupScreen> {
         password: _password.text,
       );
       if (context.mounted) {
-        _message(context, 'Account created with STUDENT access. Please sign in.');
+        _message(
+          context,
+          'Account created with STUDENT access. Please sign in.',
+        );
         context.go('/login');
       }
     } catch (e) {
