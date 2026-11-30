@@ -60,7 +60,7 @@ class _LoginScreenState extends State<LoginScreen> {
           builder: (context, constraints) {
             final compact = constraints.maxHeight < 780;
             return SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(24, 6, 24, 16),
+              padding: const EdgeInsets.fromLTRB(18, 4, 18, 12),
               child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 430),
@@ -69,21 +69,21 @@ class _LoginScreenState extends State<LoginScreen> {
                     child: Column(
                       children: [
                         const AuthHeader(showTagline: true),
-                        SizedBox(height: compact ? 12 : 20),
+                        SizedBox(height: compact ? 8 : 14),
                         Text(
                           'Welcome Back!',
-                          style: Theme.of(context).textTheme.headlineMedium,
+                          style: Theme.of(context).textTheme.titleLarge,
                           textAlign: TextAlign.center,
                         ),
                         const SizedBox(height: 3),
                         const Text(
                           'Your learning journey continues here.',
                           textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 16, color: AppColors.navy),
+                          style: TextStyle(fontSize: 13, color: AppColors.navy),
                         ),
-                        SizedBox(height: compact ? 8 : 14),
+                        SizedBox(height: compact ? 5 : 9),
                         SizedBox(
-                          height: compact ? 130 : 155,
+                          height: compact ? 112 : 132,
                           width: double.infinity,
                           child: SvgPicture.asset(
                             'assets/images/login_illustration.svg',
@@ -158,7 +158,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             onPressed: () => _submit(context, auth),
                           ),
                         ),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 10),
                         Wrap(
                           alignment: WrapAlignment.center,
                           children: [
