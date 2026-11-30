@@ -292,17 +292,12 @@ class _SignupScreenState extends State<SignupScreen> {
         password: _password.text,
       );
       if (context.mounted) {
-        _message(
-          context,
-          'Your account is ready. Authentication is in demo mode.',
-        );
+        _message(context, 'Account created with STUDENT access. Please sign in.');
+        context.go('/login');
       }
-    } catch (_) {
+    } catch (e) {
       if (context.mounted) {
-        _message(
-          context,
-          'Unable to create your account right now. Please try again.',
-        );
+        _message(context, e.toString().replaceFirst('Exception: ', ''));
       }
     }
   }
