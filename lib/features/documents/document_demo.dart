@@ -146,8 +146,8 @@ class DocumentDemo {
   }
 
   Future<void> add(DemoUser actor, StudyDocument document) async {
-    if (actor.role == UserRole.admin) {
-      throw Exception('Administrators cannot submit documents for approval');
+    if (actor.role != UserRole.student) {
+      throw Exception('Only student accounts can submit documents');
     }
     if (actor.id != document.ownerId) {
       throw Exception('You can only submit documents under your own account');
@@ -211,10 +211,7 @@ class DocumentDemo {
   Future<void> markNotificationsRead(Iterable<String> ids) async {
     final existing = await readNotificationIds();
     existing.addAll(ids);
-    await _storage.write(
-      key: _readNotificationsKey,
-      value: existing.join('|'),
-    );
+    await _storage.write(key: _readNotificationsKey, value: existing.join('|'));
   }
 }
 
