@@ -13,8 +13,10 @@ final appRouter = GoRouter(
   routes: [
     GoRoute(
       path: '/home',
-      redirect: (context, state) => context.read<AuthController>().currentUser == null ? '/login' : null,
-      pageBuilder: (context, state) => _transitionPage(state, const StudyHome()),
+      redirect: (context, state) =>
+          context.read<AuthController>().currentUser == null ? '/login' : null,
+      pageBuilder: (context, state) =>
+          _transitionPage(state, const StudyHome()),
     ),
     GoRoute(
       path: '/login',
