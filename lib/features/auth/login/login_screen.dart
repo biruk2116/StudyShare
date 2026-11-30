@@ -27,6 +27,12 @@ class _LoginScreenState extends State<LoginScreen> {
   void initState() {
     super.initState();
     _restoreEmail();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      final auth = context.read<AuthController>();
+      await auth.restoreSession();
+      if (mounted && auth.currentUser != null) context.go('/home');
+    });
   }
 
   Future<void> _restoreEmail() async {
@@ -200,14 +206,11 @@ class _LoginScreenState extends State<LoginScreen> {
         // A storage failure must not turn a successful sign-in into an error.
       }
       if (context.mounted) {
-        _message(
-          context,
-          'Welcome to StudyShare. Authentication is in demo mode.',
-        );
+        context.go('/home');
       }
-    } catch (_) {
+    } catch (e) {
       if (context.mounted) {
-        _message(context, 'Unable to sign in right now. Please try again.');
+        _message(context, e.toString().replaceFirst('Exception: ', ''));
       }
     }
   }
