@@ -25,7 +25,9 @@ class AuthController extends ChangeNotifier {
 
   Future<DemoUser?> signIn(String email, String password) async {
     DemoUser? user;
-    await _run(() async { user = await _repository.signIn(email: email, password: password); });
+    await _run(() async {
+      user = await _repository.signIn(email: email, password: password);
+    });
     return user;
   }
 
@@ -35,13 +37,13 @@ class AuthController extends ChangeNotifier {
     required String department,
     required String year,
     required String password,
-  }) => _run(
-    () async { await _repository.signUp(
+  }) => _run(() async {
+    await _repository.signUp(
       name: name,
       email: email,
       department: department,
       year: year,
       password: password,
-    ); },
-  );
+    );
+  });
 }
