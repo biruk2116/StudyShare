@@ -83,7 +83,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                         SizedBox(height: compact ? 5 : 9),
                         SizedBox(
-                          height: compact ? 112 : 132,
+                          height: compact ? 96 : 112,
                           width: double.infinity,
                           child: SvgPicture.asset(
                             'assets/images/login_illustration.svg',
@@ -99,7 +99,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           textInputAction: TextInputAction.next,
                           validator: _emailValidator,
                         ),
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 6),
                         AppTextField(
                           controller: _password,
                           label: 'Password',
@@ -132,7 +132,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                   'Remember me',
                                   style: TextStyle(
                                     color: AppColors.navy,
-                                    fontSize: 14,
+                                    fontSize: 12,
                                   ),
                                 ),
                               ],
@@ -144,7 +144,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 style: TextStyle(
                                   color: AppColors.purple,
                                   fontWeight: FontWeight.w600,
-                                  fontSize: 14,
+                                  fontSize: 12,
                                 ),
                               ),
                             ),
@@ -166,7 +166,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               "Don't have an account? ",
                               style: TextStyle(
                                 color: AppColors.navy,
-                                fontSize: 14,
+                                fontSize: 12,
                               ),
                             ),
                             GestureDetector(
@@ -176,7 +176,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 style: TextStyle(
                                   color: AppColors.purple,
                                   fontWeight: FontWeight.w600,
-                                  fontSize: 14,
+                                  fontSize: 12,
                                 ),
                               ),
                             ),
