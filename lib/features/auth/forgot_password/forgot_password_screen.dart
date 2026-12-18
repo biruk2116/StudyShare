@@ -26,8 +26,13 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     body: WaveBackground(
       child: SafeArea(
         child: LayoutBuilder(
-          builder: (context, constraints) => SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
+          builder: (context, _) => SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
+              MediaQuery.sizeOf(context).width < 380 ? 14 : 18,
+              4,
+              MediaQuery.sizeOf(context).width < 380 ? 14 : 18,
+              12,
+            ),
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 430),
@@ -55,25 +60,25 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                           ),
                         ),
                       ),
-                      const SizedBox(height: 15),
+                      const SizedBox(height: 8),
                       const AuthHeader(),
-                      const SizedBox(height: 24),
+                      const SizedBox(height: 12),
                       Text(
                         'Forgot Password?',
                         style: Theme.of(context).textTheme.titleLarge,
                         textAlign: TextAlign.center,
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 5),
                       const Text(
                         'Enter the email address linked to your StudyShare account.',
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                          fontSize: 15,
-                          height: 1.4,
+                          fontSize: 13,
+                          height: 1.3,
                           color: AppColors.navy,
                         ),
                       ),
-                      const SizedBox(height: 25),
+                      const SizedBox(height: 14),
                       AppTextField(
                         controller: _email,
                         label: 'Email Address',
@@ -82,13 +87,13 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                         textInputAction: TextInputAction.done,
                         validator: _validateEmail,
                       ),
-                      const SizedBox(height: 18),
+                      const SizedBox(height: 8),
                       PrimaryButton(
                         label: 'Send Reset Link',
                         icon: Icons.mark_email_read_outlined,
                         onPressed: _sendResetLink,
                       ),
-                      const SizedBox(height: 18),
+                      const SizedBox(height: 8),
                       AnimatedSwitcher(
                         duration: const Duration(milliseconds: 180),
                         child: _status == null
@@ -96,7 +101,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                             : Container(
                                 key: ValueKey(_status),
                                 width: double.infinity,
-                                padding: const EdgeInsets.all(14),
+                                padding: const EdgeInsets.all(10),
                                 decoration: BoxDecoration(
                                   color: const Color(0xFFFFF8E8),
                                   borderRadius: BorderRadius.circular(14),
@@ -127,7 +132,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                                 ),
                               ),
                       ),
-                      const SizedBox(height: 20),
+                      const SizedBox(height: 10),
                       TextButton.icon(
                         onPressed: () => context.go('/login'),
                         icon: const Icon(Icons.arrow_back_rounded, size: 18),
