@@ -62,9 +62,9 @@ class _SignupScreenState extends State<SignupScreen> {
                 MediaQuery.sizeOf(context).width < 360;
             final tiny = constraints.maxHeight < 650;
             final horizontalPadding = MediaQuery.sizeOf(context).width < 360
-                ? 16.0
-                : 24.0;
-            final gap = compact ? 6.0 : AppSpace.fieldGap;
+                ? 14.0
+                : 18.0;
+            final gap = compact ? 5.0 : AppSpace.fieldGap;
             return SingleChildScrollView(
               padding: EdgeInsets.fromLTRB(
                 horizontalPadding,
@@ -83,7 +83,7 @@ class _SignupScreenState extends State<SignupScreen> {
                           alignment: Alignment.centerLeft,
                           child: SizedBox(
                             width: 44,
-                            height: 40,
+                            height: 44,
                             child: Material(
                               color: const Color(0xFFE8E0FF),
                               shape: const CircleBorder(),
@@ -110,11 +110,11 @@ class _SignupScreenState extends State<SignupScreen> {
                         const Text(
                           'Connect, learn, and share knowledge.',
                           textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 16, color: AppColors.navy),
+                          style: TextStyle(fontSize: 12, color: AppColors.navy),
                         ),
                         SizedBox(height: tiny ? 1 : (compact ? 3 : 6)),
                         SizedBox(
-                          height: tiny ? 55 : (compact ? 68 : 82),
+                          height: tiny ? 48 : (compact ? 58 : 70),
                           width: double.infinity,
                           child: SvgPicture.asset(
                             'assets/images/login_illustration.svg',
@@ -194,7 +194,7 @@ class _SignupScreenState extends State<SignupScreen> {
                                     'I agree to the ',
                                     style: TextStyle(
                                       color: AppColors.navy,
-                                      fontSize: 14,
+                                      fontSize: 12,
                                     ),
                                   ),
                                   GestureDetector(
@@ -207,7 +207,7 @@ class _SignupScreenState extends State<SignupScreen> {
                                       style: TextStyle(
                                         color: AppColors.purple,
                                         fontWeight: FontWeight.w600,
-                                        fontSize: 14,
+                                        fontSize: 12,
                                       ),
                                     ),
                                   ),
@@ -241,7 +241,7 @@ class _SignupScreenState extends State<SignupScreen> {
                               'Already have an account? ',
                               style: TextStyle(
                                 color: AppColors.navy,
-                                fontSize: 14,
+                                fontSize: 12,
                               ),
                             ),
                             TextButton(
@@ -258,7 +258,7 @@ class _SignupScreenState extends State<SignupScreen> {
                                 style: TextStyle(
                                   color: AppColors.purple,
                                   fontWeight: FontWeight.w600,
-                                  fontSize: 14,
+                                  fontSize: 12,
                                 ),
                               ),
                             ),
