@@ -138,11 +138,11 @@ class AuthHeader extends StatelessWidget {
         SvgPicture.asset(
           'assets/images/logo.svg',
           width: prominent
-              ? (narrow ? 100 : 118)
-              : (compact ? (narrow ? 82 : 90) : (narrow ? 96 : 108)),
+              ? (narrow ? 88 : 100)
+              : (compact ? (narrow ? 72 : 80) : (narrow ? 84 : 92)),
           height: prominent
-              ? (narrow ? 59 : 70)
-              : (compact ? (narrow ? 53 : 58) : (narrow ? 64 : 70)),
+              ? (narrow ? 52 : 58)
+              : (compact ? (narrow ? 46 : 50) : (narrow ? 50 : 55)),
         ),
         const SizedBox(height: 1),
         FittedBox(
@@ -150,7 +150,7 @@ class AuthHeader extends StatelessWidget {
           child: RichText(
             text: TextSpan(
               style: TextStyle(
-                fontSize: compact ? (narrow ? 30 : 33) : (narrow ? 35 : 39),
+                fontSize: compact ? (narrow ? 25 : 27) : (narrow ? 28 : 30),
                 fontWeight: FontWeight.w800,
                 letterSpacing: -1.7,
                 color: AppColors.navy,
@@ -171,7 +171,7 @@ class AuthHeader extends StatelessWidget {
             'Learn Together. Share Knowledge.',
             textAlign: TextAlign.center,
             style: TextStyle(
-              fontSize: 14,
+              fontSize: 12,
               fontWeight: FontWeight.w600,
               color: AppColors.navy,
             ),
@@ -240,22 +240,29 @@ class _AppTextFieldState extends State<AppTextField> {
         controller: widget.controller,
         validator: widget.validator,
         autovalidateMode: AutovalidateMode.onUserInteraction,
+        style: const TextStyle(fontSize: 13, color: AppColors.navy),
         obscureText: widget.password && !widget.visible,
         keyboardType: widget.keyboardType,
         textInputAction: widget.textInputAction,
         decoration: InputDecoration(
           hintText: widget.label,
-          contentPadding: widget.compact
-              ? const EdgeInsets.symmetric(horizontal: 14, vertical: 11)
-              : null,
-          prefixIcon: Icon(widget.icon, color: AppColors.purple, size: 21),
-          prefixIconConstraints: widget.compact
-              ? const BoxConstraints(minWidth: 46, minHeight: 46)
-              : null,
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: 9,
+          ),
+          prefixIcon: Icon(widget.icon, color: AppColors.purple, size: 19),
+          prefixIconConstraints: const BoxConstraints(
+            minWidth: 44,
+            minHeight: 44,
+          ),
           suffixIcon: widget.password
               ? IconButton(
                   tooltip: widget.visible ? 'Hide password' : 'Show password',
                   onPressed: widget.onToggle,
+                  constraints: const BoxConstraints(
+                    minWidth: 44,
+                    minHeight: 44,
+                  ),
                   icon: Icon(
                     widget.visible
                         ? Icons.visibility_off_rounded
@@ -333,13 +340,12 @@ class AppDropdownField extends StatelessWidget {
     },
     child: InputDecorator(
       decoration: InputDecoration(
-        contentPadding: compact
-            ? const EdgeInsets.symmetric(horizontal: 14, vertical: 11)
-            : null,
-        prefixIcon: Icon(icon, color: AppColors.purple),
-        prefixIconConstraints: compact
-            ? const BoxConstraints(minWidth: 46, minHeight: 46)
-            : null,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        prefixIcon: Icon(icon, color: AppColors.purple, size: 19),
+        prefixIconConstraints: const BoxConstraints(
+          minWidth: 44,
+          minHeight: 44,
+        ),
         suffixIcon: const Icon(
           Icons.keyboard_arrow_down_rounded,
           color: AppColors.navy,
@@ -349,7 +355,7 @@ class AppDropdownField extends StatelessWidget {
       child: Text(
         value ?? label,
         style: TextStyle(
-          fontSize: 16,
+          fontSize: 13,
           color: value == null ? AppColors.hint : AppColors.navy,
         ),
       ),
@@ -389,7 +395,7 @@ class _PrimaryButtonState extends State<PrimaryButton> {
       child: Opacity(
         opacity: active ? 1 : .6,
         child: SizedBox(
-          height: widget.compact ? 48 : AppSpace.buttonHeight,
+          height: AppSpace.buttonHeight,
           width: double.infinity,
           child: DecoratedBox(
             decoration: BoxDecoration(
@@ -403,8 +409,8 @@ class _PrimaryButtonState extends State<PrimaryButton> {
                   ? [
                       BoxShadow(
                         color: AppColors.purple.withValues(alpha: .30),
-                        blurRadius: 20,
-                        offset: const Offset(0, 8),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
                       ),
                     ]
                   : const [],
@@ -429,17 +435,13 @@ class _PrimaryButtonState extends State<PrimaryButton> {
                           color: Colors.white,
                         ),
                       )
-                    : Icon(
-                        widget.icon,
-                        color: Colors.white,
-                        size: widget.compact ? 20 : 23,
-                      ),
+                    : Icon(widget.icon, color: Colors.white, size: 18),
                 label: Text(
                   widget.loading ? 'Please wait…' : widget.label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: widget.compact ? 16 : 18,
+                    fontSize: 13,
                     color: Colors.white,
                     fontWeight: FontWeight.w600,
                   ),
@@ -448,6 +450,12 @@ class _PrimaryButtonState extends State<PrimaryButton> {
                   backgroundColor: Colors.transparent,
                   disabledBackgroundColor: Colors.transparent,
                   shadowColor: Colors.transparent,
+                  minimumSize: const Size(64, 44),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(18),
                   ),
@@ -466,7 +474,7 @@ class OutlinedSocialButton extends StatelessWidget {
   final VoidCallback onPressed;
   @override
   Widget build(BuildContext context) => SizedBox(
-    height: 54,
+    height: 44,
     width: double.infinity,
     child: OutlinedButton.icon(
       onPressed: onPressed,
@@ -477,13 +485,16 @@ class OutlinedSocialButton extends StatelessWidget {
         overflow: TextOverflow.ellipsis,
         style: TextStyle(
           color: AppColors.navy,
-          fontSize: 16,
+          fontSize: 13,
           fontWeight: FontWeight.w600,
         ),
       ),
       style: OutlinedButton.styleFrom(
         backgroundColor: Colors.white,
         side: const BorderSide(color: AppColors.purple, width: 1.5),
+        minimumSize: const Size(64, 44),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       ),
     ),
