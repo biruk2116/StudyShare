@@ -276,7 +276,7 @@ class _StudyHomeState extends State<StudyHome> {
         Text(
           'Welcome back,\n${user.name}!',
           style: const TextStyle(
-            fontSize: 23,
+            fontSize: 20,
             height: 1.08,
             color: _navy,
             fontWeight: FontWeight.w800,
@@ -285,10 +285,10 @@ class _StudyHomeState extends State<StudyHome> {
         const SizedBox(height: 4),
         Text(
           'Continue learning and sharing knowledge.',
-          style: TextStyle(fontSize: 11.5, color: _navy.withValues(alpha: .76)),
+          style: TextStyle(fontSize: 12, color: _navy.withValues(alpha: .76)),
         ),
         SizedBox(
-          height: 120,
+          height: MediaQuery.sizeOf(context).width < 380 ? 92 : 104,
           child: SvgPicture.asset(
             'assets/images/login_illustration.svg',
             fit: BoxFit.contain,
@@ -333,12 +333,12 @@ class _StudyHomeState extends State<StudyHome> {
                           style: TextStyle(
                             color: Colors.white,
                             fontWeight: FontWeight.w800,
-                            fontSize: 14,
+                            fontSize: 13,
                           ),
                         ),
                         Text(
                           'Upload academic materials and help others.',
-                          style: TextStyle(color: Colors.white, fontSize: 10.5),
+                          style: TextStyle(color: Colors.white, fontSize: 11),
                         ),
                       ],
                     ),
@@ -432,6 +432,7 @@ class _StudyHomeState extends State<StudyHome> {
     readOnly: onTap != null,
     onTap: onTap,
     onChanged: (_) => setState(() {}),
+    style: const TextStyle(fontSize: 13, color: _navy),
     decoration: InputDecoration(
       isDense: true,
       hintText: hint,
@@ -493,7 +494,7 @@ class _StudyHomeState extends State<StudyHome> {
               title,
               style: const TextStyle(
                 color: _navy,
-                fontSize: 13,
+                fontSize: 15,
                 fontWeight: FontWeight.w800,
               ),
             ),
@@ -520,7 +521,7 @@ class _StudyHomeState extends State<StudyHome> {
     }),
     borderRadius: BorderRadius.circular(10),
     child: Container(
-      height: 59,
+      height: 54,
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(10),
@@ -534,7 +535,7 @@ class _StudyHomeState extends State<StudyHome> {
           Text(
             name,
             style: const TextStyle(
-              fontSize: 9,
+              fontSize: 10,
               color: _navy,
               fontWeight: FontWeight.w600,
             ),
@@ -657,7 +658,7 @@ class _StudyHomeState extends State<StudyHome> {
     iconSize: 17,
     style: const TextStyle(
       color: _navy,
-      fontSize: 10,
+      fontSize: 11,
       fontWeight: FontWeight.w600,
     ),
     decoration: InputDecoration(
@@ -705,7 +706,7 @@ class _StudyHomeState extends State<StudyHome> {
                 label: Text(
                   label,
                   style: TextStyle(
-                    fontSize: 10,
+                    fontSize: 11,
                     color: selected == label ? Colors.white : _navy,
                     fontWeight: FontWeight.w600,
                   ),
@@ -830,14 +831,14 @@ class _StudyHomeState extends State<StudyHome> {
         child: Column(
           children: [
             CircleAvatar(
-              radius: 39,
+              radius: 34,
               backgroundColor: const Color(0xFFE6DEFF),
               child: Text(
                 user.name.isEmpty ? '?' : user.name[0].toUpperCase(),
                 style: const TextStyle(
                   color: _deepPurple,
                   fontWeight: FontWeight.w800,
-                  fontSize: 30,
+                  fontSize: 25,
                 ),
               ),
             ),
@@ -845,7 +846,7 @@ class _StudyHomeState extends State<StudyHome> {
             Text(
               user.name,
               style: const TextStyle(
-                fontSize: 18,
+                fontSize: 16,
                 fontWeight: FontWeight.w800,
                 color: _navy,
               ),
@@ -915,7 +916,7 @@ class _StudyHomeState extends State<StudyHome> {
             children: [
               Text(
                 title,
-                style: const TextStyle(fontSize: 9, color: Color(0xFF77718E)),
+                style: const TextStyle(fontSize: 10, color: Color(0xFF77718E)),
               ),
               Text(
                 value,
@@ -997,14 +998,14 @@ class _StudyHomeState extends State<StudyHome> {
           ),
         ),
         const SizedBox(height: 15),
-        Center(child: _fileIcon(doc.fileName, size: 58)),
+        Center(child: _fileIcon(doc.fileName, size: 48)),
         const SizedBox(height: 8),
         Text(
           doc.title,
           textAlign: TextAlign.center,
           style: const TextStyle(
             color: _navy,
-            fontSize: 18,
+            fontSize: 16,
             fontWeight: FontWeight.w800,
           ),
         ),
@@ -1052,7 +1053,7 @@ class _StudyHomeState extends State<StudyHome> {
           doc.description.isEmpty
               ? 'No description provided.'
               : doc.description,
-          style: const TextStyle(color: _navy, fontSize: 11, height: 1.35),
+          style: const TextStyle(color: _navy, fontSize: 12, height: 1.3),
         ),
         const SizedBox(height: 14),
         FilledButton.icon(
@@ -1089,7 +1090,7 @@ class _StudyHomeState extends State<StudyHome> {
           width: 88,
           child: Text(
             label,
-            style: const TextStyle(fontSize: 10, color: _navy),
+            style: const TextStyle(fontSize: 11, color: _navy),
           ),
         ),
         Expanded(
@@ -1126,7 +1127,7 @@ class _StudyHomeState extends State<StudyHome> {
             title,
             textAlign: TextAlign.center,
             style: const TextStyle(
-              fontSize: 15,
+              fontSize: 18,
               fontWeight: FontWeight.w800,
               color: _navy,
             ),
@@ -1165,7 +1166,7 @@ class _StudyHomeState extends State<StudyHome> {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: const TextStyle(
-          fontSize: 11.5,
+          fontSize: 13,
           fontWeight: FontWeight.w700,
           color: _navy,
         ),
@@ -1177,11 +1178,11 @@ class _StudyHomeState extends State<StudyHome> {
             '${doc.course} • ${doc.category}',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 9.5, color: _navy),
+            style: const TextStyle(fontSize: 11, color: _navy),
           ),
           Text(
             '${_formatSize(doc.fileSize)} • ${_date(doc.uploadedAt)}',
-            style: const TextStyle(fontSize: 9, color: Color(0xFF6D6784)),
+            style: const TextStyle(fontSize: 10, color: Color(0xFF6D6784)),
           ),
           if (showReason &&
               doc.status == ReviewStatus.rejected &&
@@ -1190,7 +1191,7 @@ class _StudyHomeState extends State<StudyHome> {
               'Reason: ${doc.reason}',
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 9, color: Color(0xFFB51F35)),
+              style: const TextStyle(fontSize: 10, color: Color(0xFFB51F35)),
             ),
         ],
       ),
@@ -1280,7 +1281,7 @@ class _StudyHomeState extends State<StudyHome> {
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
       style: TextStyle(
-        fontSize: 9,
+        fontSize: 10,
         color: foreground,
         fontWeight: FontWeight.w700,
       ),
@@ -1332,7 +1333,7 @@ class _StudyHomeState extends State<StudyHome> {
 
   Widget _emptyState(String message) => Container(
     margin: const EdgeInsets.only(top: 10),
-    padding: const EdgeInsets.all(20),
+    padding: const EdgeInsets.all(16),
     decoration: BoxDecoration(
       color: Colors.white,
       borderRadius: BorderRadius.circular(13),
@@ -1479,7 +1480,7 @@ class _UploadMaterialPageState extends State<_UploadMaterialPage> {
                 style: TextStyle(
                   color: _navy,
                   fontWeight: FontWeight.w800,
-                  fontSize: 15,
+                  fontSize: 18,
                 ),
               ),
             ),
@@ -1576,7 +1577,7 @@ class _UploadMaterialPageState extends State<_UploadMaterialPage> {
     child: CustomPaint(
       painter: _DashedBorderPainter(),
       child: Container(
-        height: 105,
+        height: 94,
         padding: const EdgeInsets.all(8),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -1594,7 +1595,7 @@ class _UploadMaterialPageState extends State<_UploadMaterialPage> {
             const Text(
               'PDF, DOC, DOCX, PPT, PPTX, TXT • Up to 20 MB',
               textAlign: TextAlign.center,
-              style: TextStyle(color: Color(0xFF70698A), fontSize: 8.5),
+              style: TextStyle(color: Color(0xFF70698A), fontSize: 9.5),
             ),
             const SizedBox(height: 4),
             Container(
@@ -1608,7 +1609,7 @@ class _UploadMaterialPageState extends State<_UploadMaterialPage> {
                 style: TextStyle(
                   color: Colors.white,
                   fontWeight: FontWeight.w700,
-                  fontSize: 9,
+                  fontSize: 10,
                 ),
               ),
             ),
@@ -1653,7 +1654,7 @@ class _UploadMaterialPageState extends State<_UploadMaterialPage> {
               ),
               Text(
                 _formatSize(_file!.size),
-                style: const TextStyle(color: Color(0xFF756E8F), fontSize: 9),
+                style: const TextStyle(color: Color(0xFF756E8F), fontSize: 10),
               ),
             ],
           ),
@@ -1675,7 +1676,7 @@ class _UploadMaterialPageState extends State<_UploadMaterialPage> {
         const SizedBox(width: 5),
         Text(
           text,
-          style: const TextStyle(fontSize: 9, color: Color(0xFF766F8D)),
+          style: const TextStyle(fontSize: 10, color: Color(0xFF766F8D)),
         ),
       ],
     ),
@@ -1690,7 +1691,7 @@ class _UploadMaterialPageState extends State<_UploadMaterialPage> {
     controller: controller,
     validator: validator,
     maxLines: maxLines,
-    style: const TextStyle(color: _navy, fontSize: 10.5),
+    style: const TextStyle(color: _navy, fontSize: 11),
     decoration: InputDecoration(
       isDense: true,
       hintText: hint,
@@ -1717,7 +1718,7 @@ class _UploadMaterialPageState extends State<_UploadMaterialPage> {
     initialValue: value,
     isExpanded: true,
     validator: (input) => input == null ? 'Required' : null,
-    style: const TextStyle(color: _navy, fontSize: 10.5),
+    style: const TextStyle(color: _navy, fontSize: 11),
     decoration: InputDecoration(
       isDense: true,
       contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -1732,12 +1733,12 @@ class _UploadMaterialPageState extends State<_UploadMaterialPage> {
         borderSide: const BorderSide(color: _border),
       ),
     ),
-    hint: Text(hint, style: const TextStyle(fontSize: 10)),
+    hint: Text(hint, style: const TextStyle(fontSize: 11)),
     items: options
         .map(
           (item) => DropdownMenuItem(
             value: item,
-            child: Text(item, style: const TextStyle(fontSize: 10)),
+            child: Text(item, style: const TextStyle(fontSize: 11)),
           ),
         )
         .toList(),
@@ -1909,7 +1910,7 @@ class _NotificationsPageState extends State<_NotificationsPage> {
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: _navy,
-                  fontSize: 15,
+                  fontSize: 18,
                   fontWeight: FontWeight.w800,
                 ),
               ),
@@ -2025,7 +2026,7 @@ class _NotificationsPageState extends State<_NotificationsPage> {
                 child: Text(
                   message,
                   style: TextStyle(
-                    fontSize: 10.5,
+                    fontSize: 11,
                     color: _navy,
                     fontWeight: read ? FontWeight.w400 : FontWeight.w700,
                   ),
