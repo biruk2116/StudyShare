@@ -108,4 +108,14 @@ build/app/outputs/flutter-apk/app-release.apk
 
 ### Verification Results
 
-*(Updated after running the final commands below.)*
+- `dart format lib test` — formatted 21 files cleanly (0 changes on final check of `test/widget_test.dart`).
+- `flutter analyze --no-pub` — `No issues found!`
+- `flutter test --no-pub` — **5/5 passed** (`All tests passed!`, 0 warnings, 0 overflows):
+  - `student-only registration screen renders all required fields`
+  - `department access, upload ownership, pending privacy, persistence, and admin RBAC are enforced in data layer`
+  - `full 11-step live demo flow: CS dashboard, upload, pending, admin approve, IT isolation`
+  - `admin moderation queue approves pending CS upload and reaches All Caught Up at 320x640`
+  - `tablet layout, dark mode, and 1.3x text scaling render without overflow`
+- `flutter build apk --release` — succeeded: `build/app/outputs/flutter-apk/app-release.apk` (`51.6MB`, built in 585.8s).
+
+> **Note:** Storage is local on-device via `FlutterSecureStorage` (no remote backend server or email password reset). Readable `.txt` files display full text previews; binary PDF/PPTX/DOCX files display honest metadata/outline previews and download the stored bytes. Gradle printed a non-fatal notice that `file_picker` still applies the legacy Kotlin Gradle Plugin and `source/target value 8` is deprecated in newer JDKs.
