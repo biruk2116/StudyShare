@@ -9,7 +9,10 @@ class AuthController extends ChangeNotifier {
   bool get isLoading => _loading;
   DemoUser? get currentUser => _repository.currentUser;
   Future<DemoUser?> restoreSession() => _repository.restoreSession();
-  Future<void> signOut() => _repository.signOut();
+  Future<void> signOut() async {
+    await _repository.signOut();
+    notifyListeners();
+  }
 
   Future<void> _run(Future<void> Function() action) async {
     if (_loading) return;
@@ -31,19 +34,27 @@ class AuthController extends ChangeNotifier {
     return user;
   }
 
-  Future<void> signUp({
+  Future<DemoUser?> signUp({
     required String name,
     required String email,
+    required String university,
     required String department,
     required String year,
+    required String semester,
     required String password,
-  }) => _run(() async {
-    await _repository.signUp(
-      name: name,
-      email: email,
-      department: department,
-      year: year,
-      password: password,
-    );
-  });
+  }) async {
+    DemoUser? user;
+    await _run(() async {
+      user = await _repository.signUp(
+        name: name,
+        email: email,
+        university: university,
+        department: department,
+        year: year,
+        semester: semester,
+        password: password,
+      );
+    });
+    return user;
+  }
 }
