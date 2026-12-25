@@ -56,6 +56,11 @@ class HomeDashboardView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+    final textScale = MediaQuery.textScalerOf(context)
+        .scale(1.0)
+        .clamp(1.0, 1.4);
+
     final approvedDocs = documents
         .where((d) => d.status == ReviewStatus.approved)
         .toList();
@@ -89,7 +94,7 @@ class HomeDashboardView extends StatelessWidget {
     );
 
     return RefreshIndicator(
-      color: AppColors.purple,
+      color: palette.primary,
       onRefresh: onRefresh,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
@@ -100,11 +105,11 @@ class HomeDashboardView extends StatelessWidget {
             onNotifications: onOpenNotifications,
             onProfile: onOpenProfile,
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           _WelcomeHeader(user: user),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           _SearchTriggerBar(onTap: onOpenSearch),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           _QuickActionBanner(
             user: user,
             pendingCount: pendingDocs.length,
@@ -112,7 +117,7 @@ class HomeDashboardView extends StatelessWidget {
             onModeration: onOpenModeration,
             onExplore: () => onOpenExploreSorted('Newest'),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           _StatsStrip(
             user: user,
             approvedCount: approvedDocs.length,
@@ -126,14 +131,14 @@ class HomeDashboardView extends StatelessWidget {
             onModeration: onOpenModeration,
           ),
           if (user.role == UserRole.admin && pendingDocs.isNotEmpty) ...[
-            const SizedBox(height: 22),
+            const SizedBox(height: 20),
             SectionHeader(
               title: 'Pending Review',
-              subtitle: '${pendingDocs.length} submissions awaiting approval',
+              subtitle: '${pendingDocs.length} awaiting moderation',
               actionLabel: 'Queue',
               onAction: onOpenModeration,
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             ...pendingDocs
                 .take(2)
                 .map(
@@ -150,31 +155,31 @@ class HomeDashboardView extends StatelessWidget {
                   ),
                 ),
           ],
-          const SizedBox(height: 22),
+          const SizedBox(height: 20),
           SectionHeader(
             title: 'Browse Categories',
-            subtitle: 'Find materials by format & study purpose',
-            actionLabel: 'Explore all',
+            subtitle: 'Explore by study format',
+            actionLabel: 'See all',
             onAction: () => onSelectCategory('All'),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           _CategoryGrid(
             approvedDocs: approvedDocs,
             onSelectCategory: onSelectCategory,
           ),
           if (recommendedDocs.isNotEmpty) ...[
-            const SizedBox(height: 22),
+            const SizedBox(height: 20),
             SectionHeader(
               title: 'Recommended for You',
-              subtitle: user.role == UserRole.student
-                  ? 'Tailored for ${user.department} • ${user.year}'
-                  : 'Curated study picks across departments',
+              subtitle: user.role == UserRole.admin
+                  ? 'Top picks across departments'
+                  : 'Curated for ${user.department}',
               actionLabel: 'See all',
               onAction: () => onOpenExploreSorted('Most Liked'),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             SizedBox(
-              height: 222,
+              height: 210 * textScale,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 itemCount: recommendedDocs.take(5).length,
@@ -186,7 +191,7 @@ class HomeDashboardView extends StatelessWidget {
                     isSaved: savedIds.contains(doc.id),
                     isLiked: likedIds.contains(doc.id),
                     highlightBadge: doc.department == user.department
-                        ? 'For Your Dept'
+                        ? 'Your Dept'
                         : null,
                     onTap: () => onOpenDocument(doc),
                     onToggleSave: () => onToggleSave(doc),
@@ -197,16 +202,16 @@ class HomeDashboardView extends StatelessWidget {
             ),
           ],
           if (popularDocs.isNotEmpty) ...[
-            const SizedBox(height: 22),
+            const SizedBox(height: 20),
             SectionHeader(
-              title: 'Popular & Most Downloaded',
-              subtitle: 'Top resources trusted by students',
+              title: 'Popular & Featured',
+              subtitle: 'Most downloaded by students',
               actionLabel: 'See all',
               onAction: () => onOpenExploreSorted('Most Downloaded'),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             SizedBox(
-              height: 222,
+              height: 210 * textScale,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 itemCount: popularDocs.take(5).length,
@@ -227,14 +232,14 @@ class HomeDashboardView extends StatelessWidget {
             ),
           ],
           if (examDocs.isNotEmpty) ...[
-            const SizedBox(height: 22),
+            const SizedBox(height: 20),
             SectionHeader(
               title: 'Latest Exam Papers',
-              subtitle: 'Practice with past midterms & finals',
+              subtitle: 'Past midterms & finals',
               actionLabel: 'See all',
               onAction: () => onSelectCategory('Exams'),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             ...examDocs
                 .take(2)
                 .map(
@@ -249,24 +254,21 @@ class HomeDashboardView extends StatelessWidget {
                   ),
                 ),
           ],
-          const SizedBox(height: 22),
+          const SizedBox(height: 20),
           SectionHeader(
             title: 'Recently Uploaded',
-            subtitle: 'Fresh academic resources added to StudyShare',
+            subtitle: 'Latest additions to StudyShare',
             actionLabel: 'See all',
             onAction: () => onOpenExploreSorted('Newest'),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           if (recentDocs.isEmpty)
             EmptyStateCard(
               icon: Icons.library_books_outlined,
               title: 'No approved resources yet',
-              message:
-                  'Be the first to share lecture notes, slides, or past exam papers with your peers.',
-              actionLabel: user.role == UserRole.student
-                  ? 'Upload Resource'
-                  : null,
-              onAction: user.role == UserRole.student ? onOpenUpload : null,
+              message: 'Share lecture notes, slides, or past exam papers to build the academic library.',
+              actionLabel: canUpload(user) ? 'Upload Resource' : null,
+              onAction: canUpload(user) ? onOpenUpload : null,
             )
           else
             ...recentDocs
@@ -320,90 +322,103 @@ class _TopBrandBar extends StatelessWidget {
   final VoidCallback onProfile;
 
   @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      SvgPicture.asset('assets/images/logo.svg', width: 32, height: 32),
-      const SizedBox(width: 8),
-      RichText(
-        text: TextSpan(
-          style: AppTypography.style(
-            fontSize: 19,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.5,
-            color: AppColors.navy,
+  Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+    return Row(
+      children: [
+        SvgPicture.asset('assets/images/logo.svg', width: 30, height: 30),
+        const SizedBox(width: 8),
+        Expanded(
+          child: RichText(
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            text: TextSpan(
+              style: AppTypography.style(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.4,
+                color: palette.ink,
+              ),
+              children: [
+                const TextSpan(text: 'Study'),
+                TextSpan(
+                  text: 'Share',
+                  style: TextStyle(color: palette.primary),
+                ),
+              ],
+            ),
           ),
-          children: const [
-            TextSpan(text: 'Study'),
-            TextSpan(
-              text: 'Share',
-              style: TextStyle(color: AppColors.purple),
-            ),
-          ],
         ),
-      ),
-      const Spacer(),
-      Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Container(
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppColors.border),
-            ),
-            child: IconButton(
-              onPressed: onNotifications,
-              tooltip: 'Notifications',
-              constraints: const BoxConstraints(minWidth: 42, minHeight: 42),
-              icon: const Icon(
-                Icons.notifications_outlined,
-                color: AppColors.navy,
-                size: 22,
+        Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Container(
+              decoration: BoxDecoration(
+                color: palette.card,
+                borderRadius: BorderRadius.circular(11),
+                border: Border.all(color: palette.border),
+              ),
+              child: IconButton(
+                onPressed: onNotifications,
+                tooltip: 'Notifications',
+                constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+                icon: Icon(
+                  Icons.notifications_outlined,
+                  color: palette.ink,
+                  size: 20,
+                ),
               ),
             ),
-          ),
-          if (unreadCount > 0)
-            Positioned(
-              right: -2,
-              top: -2,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                decoration: BoxDecoration(
-                  color: AppColors.pdfFg,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AppColors.lavender, width: 1.5),
-                ),
-                child: Text(
-                  unreadCount > 9 ? '9+' : '$unreadCount',
-                  style: AppTypography.style(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white,
+            if (unreadCount > 0)
+              Positioned(
+                right: -3,
+                top: -3,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 5,
+                    vertical: 1,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.pdfFg,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: palette.canvas, width: 1.5),
+                  ),
+                  child: Text(
+                    unreadCount > 9 ? '9+' : '$unreadCount',
+                    style: AppTypography.style(
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                    ),
                   ),
                 ),
               ),
-            ),
-        ],
-      ),
-      const SizedBox(width: 10),
-      InkWell(
-        onTap: onProfile,
-        borderRadius: BorderRadius.circular(20),
-        child: CircleAvatar(
-          radius: 20,
-          backgroundColor: AppColors.surfaceTint,
-          child: Text(
-            user.name.isEmpty ? '?' : user.name[0].toUpperCase(),
-            style: AppTypography.style(
-              fontSize: 15,
-              fontWeight: FontWeight.w800,
-              color: AppColors.purple,
+          ],
+        ),
+        const SizedBox(width: 8),
+        InkWell(
+          onTap: onProfile,
+          borderRadius: BorderRadius.circular(20),
+          child: Semantics(
+            label: 'Open profile',
+            button: true,
+            child: CircleAvatar(
+              radius: 19,
+              backgroundColor: palette.primarySoft,
+              child: Text(
+                user.name.isEmpty ? '?' : user.name[0].toUpperCase(),
+                style: AppTypography.style(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                  color: palette.primary,
+                ),
+              ),
             ),
           ),
         ),
-      ),
-    ],
-  );
+      ],
+    );
+  }
 }
 
 class _WelcomeHeader extends StatelessWidget {
@@ -413,6 +428,7 @@ class _WelcomeHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
     final firstName = user.name.trim().split(RegExp(r'\s+')).first;
     final hour = DateTime.now().hour;
     final greeting = hour < 12
@@ -421,49 +437,42 @@ class _WelcomeHeader extends StatelessWidget {
         ? 'Good afternoon'
         : 'Good evening';
 
-    final eyebrow = user.role == UserRole.student
-        ? '${user.department.toUpperCase()} • ${user.year.toUpperCase()}'
-        : '${user.role.name.toUpperCase()} • ${user.department.toUpperCase()}';
+    final roleBadge =
+        '${user.role.name[0].toUpperCase()}${user.role.name.substring(1)}';
+    final contextLabel = user.role == UserRole.student
+        ? '$roleBadge • ${user.department} • ${user.year}'
+        : '$roleBadge • ${user.department}';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          decoration: BoxDecoration(
-            color: AppColors.surfaceTint,
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Text(
-            eyebrow,
-            style: AppTypography.style(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              color: AppColors.purple,
-              letterSpacing: 0.4,
-            ),
-          ),
+        Wrap(
+          spacing: 6,
+          runSpacing: 4,
+          children: [InfoBadge(text: contextLabel)],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 6),
         Text(
           '$greeting, $firstName',
           style: AppTypography.style(
-            fontSize: 24,
+            fontSize: 21,
             fontWeight: FontWeight.w800,
-            height: 1.15,
-            letterSpacing: -0.5,
-            color: AppColors.navy,
+            height: 1.18,
+            letterSpacing: -0.4,
+            color: palette.ink,
           ),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 3),
         Text(
           user.role == UserRole.admin
-              ? 'Review student submissions and keep academic resources curated.'
-              : 'Discover lecture notes, past papers, and guides for your courses.',
+              ? 'Moderate submissions and keep university resources verified.'
+              : user.role == UserRole.lecturer
+              ? 'Share lecture slides and discover course materials.'
+              : 'Discover notes, past papers, and study guides for your courses.',
           style: AppTypography.style(
-            fontSize: 13.5,
-            height: 1.4,
-            color: AppColors.slate,
+            fontSize: 13,
+            height: 1.38,
+            color: palette.slate,
           ),
         ),
       ],
@@ -477,45 +486,54 @@ class _SearchTriggerBar extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => InkWell(
-    onTap: onTap,
-    borderRadius: BorderRadius.circular(16),
-    child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.search_rounded, color: AppColors.purple, size: 22),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              'Search notes, past exams, courses, or lecturers…',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppTypography.style(fontSize: 13.5, color: AppColors.muted),
-            ),
+  Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+    return Material(
+      color: palette.card,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: palette.border),
           ),
-          const SizedBox(width: 8),
-          Container(
-            padding: const EdgeInsets.all(6),
-            decoration: BoxDecoration(
-              color: AppColors.surfaceTint,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: const Icon(
-              Icons.tune_rounded,
-              color: AppColors.purple,
-              size: 16,
-            ),
+          child: Row(
+            children: [
+              Icon(Icons.search_rounded, color: palette.primary, size: 20),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Search notes, exams, courses…',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.style(
+                    fontSize: 13,
+                    color: palette.muted,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.all(5),
+                decoration: BoxDecoration(
+                  color: palette.primarySoft,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(
+                  Icons.tune_rounded,
+                  color: palette.primary,
+                  size: 16,
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _QuickActionBanner extends StatelessWidget {
@@ -535,55 +553,57 @@ class _QuickActionBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isStudent = user.role == UserRole.student;
+    final canContribute = canUpload(user);
     final isAdmin = user.role == UserRole.admin;
 
-    final title = isStudent
-        ? 'Share Your Study Material'
+    final title = canContribute
+        ? (user.role == UserRole.lecturer
+              ? 'Share Teaching Materials'
+              : 'Share Your Study Material')
         : isAdmin
         ? 'Moderation Queue'
         : 'Academic Resource Library';
-    final subtitle = isStudent
-        ? 'Upload lecture notes, slides, or past papers to help classmates.'
+    final subtitle = canContribute
+        ? 'Upload notes, slides, or past exams for your department.'
         : isAdmin
         ? (pendingCount > 0
-              ? '$pendingCount student uploads need your review.'
-              : 'All student submissions are currently up to date.')
-        : 'Browse verified course materials across university departments.';
-    final buttonLabel = isStudent
+              ? '$pendingCount submissions awaiting review.'
+              : 'All submissions are up to date.')
+        : 'Browse verified academic materials.';
+    final buttonLabel = canContribute
         ? 'Upload'
         : isAdmin
         ? 'Review'
         : 'Browse';
-    final icon = isStudent
+    final icon = canContribute
         ? Icons.cloud_upload_rounded
         : isAdmin
         ? Icons.verified_user_rounded
         : Icons.auto_stories_rounded;
-    final action = isStudent
+    final action = canContribute
         ? onUpload
         : isAdmin
         ? onModeration
         : onExplore;
 
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.purple,
-        borderRadius: BorderRadius.circular(18),
+        color: AppColors.primary,
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
         children: [
           Container(
-            width: 46,
-            height: 46,
+            width: 42,
+            height: 42,
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.16),
-              borderRadius: BorderRadius.circular(14),
+              color: Colors.white.withValues(alpha: 0.18),
+              borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(icon, color: Colors.white, size: 24),
+            child: Icon(icon, color: Colors.white, size: 22),
           ),
-          const SizedBox(width: 14),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -591,41 +611,41 @@ class _QuickActionBanner extends StatelessWidget {
                 Text(
                   title,
                   style: AppTypography.style(
-                    fontSize: 15.5,
-                    fontWeight: FontWeight.w800,
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
                     color: Colors.white,
                   ),
                 ),
-                const SizedBox(height: 3),
+                const SizedBox(height: 2),
                 Text(
                   subtitle,
                   style: AppTypography.style(
-                    fontSize: 12.5,
+                    fontSize: 12,
                     height: 1.35,
-                    color: Colors.white.withValues(alpha: 0.9),
+                    color: Colors.white.withValues(alpha: 0.92),
                   ),
                 ),
               ],
             ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 8),
           FilledButton(
             onPressed: action,
             style: FilledButton.styleFrom(
               backgroundColor: Colors.white,
-              foregroundColor: AppColors.purple,
-              minimumSize: const Size(74, 40),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              foregroundColor: AppColors.primaryDark,
+              minimumSize: const Size(68, 38),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(10),
               ),
             ),
             child: Text(
               buttonLabel,
               style: AppTypography.style(
-                fontSize: 13,
+                fontSize: 12.5,
                 fontWeight: FontWeight.w700,
-                color: AppColors.purple,
+                color: AppColors.primaryDark,
               ),
             ),
           ),
@@ -685,7 +705,7 @@ class _StatsStrip extends StatelessWidget {
             icon: Icons.download_rounded,
             value: '$totalDownloads',
             label: 'Downloads',
-            accent: AppColors.purple,
+            accent: AppColors.primary,
           ),
         ],
       );
@@ -697,7 +717,7 @@ class _StatsStrip extends StatelessWidget {
           icon: Icons.library_books_rounded,
           value: '$approvedCount',
           label: 'Library',
-          accent: AppColors.purple,
+          accent: AppColors.primary,
           onTap: onExplore,
         ),
         const SizedBox(width: 8),
@@ -705,7 +725,7 @@ class _StatsStrip extends StatelessWidget {
           icon: Icons.folder_shared_rounded,
           value: '$myUploadsCount',
           label: 'My Uploads',
-          accent: AppColors.docFg,
+          accent: const Color(0xFF0284C7),
           onTap: onMyUploads,
         ),
         const SizedBox(width: 8),
@@ -732,7 +752,11 @@ class _CategoryGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
     final width = MediaQuery.sizeOf(context).width;
+    final textScale = MediaQuery.textScalerOf(context)
+        .scale(1.0)
+        .clamp(1.0, 1.4);
     final crossAxisCount = width >= 540 ? 3 : 2;
 
     return GridView.builder(
@@ -743,7 +767,7 @@ class _CategoryGrid extends StatelessWidget {
         crossAxisCount: crossAxisCount,
         mainAxisSpacing: 8,
         crossAxisSpacing: 8,
-        mainAxisExtent: 68,
+        mainAxisExtent: 62 * textScale,
       ),
       itemBuilder: (context, index) {
         final item = StudyCategories.items[index];
@@ -752,30 +776,32 @@ class _CategoryGrid extends StatelessWidget {
             .length;
         return Container(
           decoration: BoxDecoration(
-            color: AppColors.card,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppColors.border),
+            color: palette.card,
+            borderRadius: BorderRadius.circular(13),
+            border: Border.all(color: palette.border),
           ),
           child: Material(
             color: Colors.transparent,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(13),
             child: InkWell(
               onTap: () => onSelectCategory(item.id),
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(13),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
+                padding: const EdgeInsets.symmetric(horizontal: 10),
                 child: Row(
                   children: [
                     Container(
-                      width: 40,
-                      height: 40,
+                      width: 36,
+                      height: 36,
                       decoration: BoxDecoration(
-                        color: item.background,
-                        borderRadius: BorderRadius.circular(12),
+                        color: palette.isDark
+                            ? item.foreground.withValues(alpha: 0.16)
+                            : item.background,
+                        borderRadius: BorderRadius.circular(10),
                       ),
-                      child: Icon(item.icon, color: item.foreground, size: 21),
+                      child: Icon(item.icon, color: item.foreground, size: 19),
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 9),
                     Expanded(
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -786,17 +812,18 @@ class _CategoryGrid extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: AppTypography.style(
-                              fontSize: 13,
+                              fontSize: 12.5,
                               fontWeight: FontWeight.w700,
-                              color: AppColors.navy,
+                              color: palette.ink,
                             ),
                           ),
-                          const SizedBox(height: 1),
                           Text(
                             '$count ${count == 1 ? 'item' : 'items'}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: AppTypography.style(
-                              fontSize: 11.5,
-                              color: AppColors.muted,
+                              fontSize: 11,
+                              color: palette.muted,
                               fontWeight: FontWeight.w500,
                             ),
                           ),
