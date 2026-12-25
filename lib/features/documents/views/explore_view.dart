@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_theme.dart';
@@ -7,7 +9,7 @@ import '../widgets/common_states.dart';
 import '../widgets/resource_badges.dart';
 import '../widgets/resource_card.dart';
 
-class ExploreView extends StatelessWidget {
+class ExploreView extends StatefulWidget {
   const ExploreView({
     super.key,
     required this.user,
@@ -65,6 +67,11 @@ class ExploreView extends StatelessWidget {
   final void Function(StudyDocument doc, String action) onAdminReview;
   final VoidCallback? onBack;
 
+  @override
+  State<ExploreView> createState() => _ExploreViewState();
+}
+
+class _ExploreViewState extends State<ExploreView> {
   static const _fileTypes = ['All', 'PDF', 'PPT', 'DOC', 'TXT'];
   static const _sortOptions = [
     'Newest',
@@ -73,82 +80,165 @@ class ExploreView extends StatelessWidget {
     'Title A–Z',
     'Oldest',
   ];
+  static const _suggestions = [
+    'Data Structures',
+    'Database',
+    'Exam',
+    'Networks',
+    'Operating Systems',
+  ];
+
+  Timer? _debounce;
+  String _appliedQuery = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _appliedQuery = widget.searchController.text;
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    super.dispose();
+  }
+
+  void _handleSearchInput(String value) {
+    setState(() => _appliedQuery = value);
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 120), () {
+      if (mounted) widget.onSearchChanged(value);
+    });
+  }
 
   bool get _hasActiveFilters =>
-      searchController.text.trim().isNotEmpty ||
-      selectedCategory != 'All' ||
-      selectedFileType != 'All' ||
-      selectedDepartment != null ||
-      selectedYear != null;
+      widget.searchController.text.trim().isNotEmpty ||
+      widget.selectedCategory != 'All' ||
+      widget.selectedFileType != 'All' ||
+      widget.selectedDepartment != null ||
+      widget.selectedYear != null;
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
     final filtered = _filterDocuments();
 
     return Column(
       children: [
         PageTopBar(
           title: 'Explore Library',
-          subtitle: 'Search across courses, exams, slides & notes',
-          onBack: onBack,
+          subtitle: 'Search courses, exams, slides & notes',
+          onBack: widget.onBack,
           trailing: _hasActiveFilters
               ? TextButton(
-                  onPressed: onResetFilters,
+                  onPressed: () {
+                    setState(() => _appliedQuery = '');
+                    widget.onResetFilters();
+                  },
                   child: const Text('Reset'),
                 )
               : null,
         ),
         Expanded(
           child: RefreshIndicator(
-            color: AppColors.purple,
-            onRefresh: onRefresh,
+            color: palette.primary,
+            onRefresh: widget.onRefresh,
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
               children: [
                 TextField(
-                  controller: searchController,
-                  onChanged: onSearchChanged,
+                  controller: widget.searchController,
+                  onChanged: _handleSearchInput,
                   textInputAction: TextInputAction.search,
-                  style: AppTypography.style(fontSize: 14, color: AppColors.navy),
+                  style: AppTypography.style(
+                    fontSize: 13.5,
+                    color: palette.ink,
+                  ),
                   decoration: InputDecoration(
-                    hintText: 'Search by title, course, lecturer, or topic…',
-                    prefixIcon: const Icon(
+                    hintText: 'Search title, course, lecturer, or topic…',
+                    prefixIcon: Icon(
                       Icons.search_rounded,
-                      color: AppColors.purple,
-                      size: 21,
+                      color: palette.primary,
+                      size: 20,
                     ),
-                    suffixIcon: searchController.text.isNotEmpty
+                    suffixIcon: widget.searchController.text.isNotEmpty
                         ? IconButton(
                             tooltip: 'Clear search',
                             onPressed: () {
-                              searchController.clear();
-                              onSearchChanged('');
+                              widget.searchController.clear();
+                              _handleSearchInput('');
                             },
-                            icon: const Icon(
+                            icon: Icon(
                               Icons.close_rounded,
-                              size: 19,
-                              color: AppColors.muted,
+                              size: 18,
+                              color: palette.muted,
                             ),
                           )
                         : null,
                   ),
                 ),
-                const SizedBox(height: 12),
+                if (widget.searchController.text.trim().isEmpty) ...[
+                  const SizedBox(height: 8),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: Text(
+                            'Quick:',
+                            style: AppTypography.style(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: palette.muted,
+                            ),
+                          ),
+                        ),
+                        ..._suggestions.map(
+                          (term) => Padding(
+                            padding: const EdgeInsets.only(right: 6),
+                            child: ActionChip(
+                              label: Text(
+                                term,
+                                style: AppTypography.style(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: palette.primary,
+                                ),
+                              ),
+                              backgroundColor: palette.primarySoft,
+                              side: BorderSide.none,
+                              visualDensity: VisualDensity.compact,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                              ),
+                              onPressed: () {
+                                widget.searchController.text = term;
+                                _handleSearchInput(term);
+                              },
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 10),
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: Row(
                     children: [
                       _FilterChipButton(
                         label: 'All',
-                        selected: selectedCategory == 'All',
-                        onTap: () => onCategoryChanged('All'),
+                        selected: widget.selectedCategory == 'All',
+                        onTap: () => widget.onCategoryChanged('All'),
                       ),
                       ...StudyCategories.items.map(
                         (cat) => _FilterChipButton(
                           label: cat.label,
                           icon: cat.icon,
-                          selected: selectedCategory == cat.id,
-                          onTap: () => onCategoryChanged(cat.id),
+                          selected: widget.selectedCategory == cat.id,
+                          onTap: () => widget.onCategoryChanged(cat.id),
                         ),
                       ),
                     ],
@@ -162,68 +252,89 @@ class ExploreView extends StatelessWidget {
                         .map(
                           (type) => _FilterChipButton(
                             label: type == 'All' ? 'All Formats' : type,
-                            selected: selectedFileType == type,
+                            selected: widget.selectedFileType == type,
                             compact: true,
-                            onTap: () => onFileTypeChanged(type),
+                            onTap: () => widget.onFileTypeChanged(type),
                           ),
                         )
                         .toList(),
                   ),
                 ),
                 const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _FilterDropdown(
-                        hint: 'Department',
-                        value: selectedDepartment,
-                        options: departments,
-                        onChanged: onDepartmentChanged,
-                        allowClear: true,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _FilterDropdown(
-                        hint: 'Year',
-                        value: selectedYear,
-                        options: years,
-                        onChanged: onYearChanged,
-                        allowClear: true,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _FilterDropdown(
-                        hint: 'Sort',
-                        value: selectedSort,
-                        options: _sortOptions,
-                        onChanged: (v) {
-                          if (v != null) onSortChanged(v);
-                        },
-                      ),
-                    ),
-                  ],
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final deptDropdown = _FilterDropdown(
+                      hint: 'Department',
+                      value: widget.selectedDepartment,
+                      options: widget.departments,
+                      onChanged: widget.onDepartmentChanged,
+                      allowClear: true,
+                    );
+                    final yearDropdown = _FilterDropdown(
+                      hint: 'Year',
+                      value: widget.selectedYear,
+                      options: widget.years,
+                      onChanged: widget.onYearChanged,
+                      allowClear: true,
+                    );
+                    final sortDropdown = _FilterDropdown(
+                      hint: 'Sort',
+                      value: widget.selectedSort,
+                      options: _sortOptions,
+                      onChanged: (v) {
+                        if (v != null) widget.onSortChanged(v);
+                      },
+                    );
+
+                    if (constraints.maxWidth < 360) {
+                      return Column(
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(child: deptDropdown),
+                              const SizedBox(width: 8),
+                              Expanded(child: yearDropdown),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          sortDropdown,
+                        ],
+                      );
+                    }
+
+                    return Row(
+                      children: [
+                        Expanded(child: deptDropdown),
+                        const SizedBox(width: 8),
+                        Expanded(child: yearDropdown),
+                        const SizedBox(width: 8),
+                        Expanded(child: sortDropdown),
+                      ],
+                    );
+                  },
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
                 Row(
                   children: [
-                    Text(
-                      '${filtered.length} ${filtered.length == 1 ? 'resource' : 'resources'} found',
-                      style: AppTypography.style(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.slate,
+                    Expanded(
+                      child: Text(
+                        '${filtered.length} ${filtered.length == 1 ? 'resource' : 'resources'} found',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.style(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: palette.slate,
+                        ),
                       ),
                     ),
-                    const Spacer(),
                     if (_hasActiveFilters)
                       Text(
-                        'Filtered view',
+                        'Filtered',
                         style: AppTypography.style(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: AppColors.purple,
+                          color: palette.primary,
                         ),
                       ),
                   ],
@@ -233,24 +344,30 @@ class ExploreView extends StatelessWidget {
                   EmptyStateCard(
                     icon: Icons.search_off_rounded,
                     title: 'No matching resources',
-                    message:
-                        'Try adjusting your search keywords, category, or department filters.',
+                    message: 'Try adjusting your search keywords, category, or department filters.',
                     actionLabel: _hasActiveFilters ? 'Clear All Filters' : null,
-                    onAction: _hasActiveFilters ? onResetFilters : null,
+                    onAction: _hasActiveFilters
+                        ? () {
+                            setState(() => _appliedQuery = '');
+                            widget.onResetFilters();
+                          }
+                        : null,
                   )
                 else
                   ...filtered.map(
                     (doc) => ResourceCard(
                       document: doc,
-                      isSaved: savedIds.contains(doc.id),
-                      isLiked: likedIds.contains(doc.id),
-                      isDownloaded: downloadedIds.contains(doc.id),
-                      showStatus: doc.ownerId == user.id || user.role == UserRole.admin,
-                      onTap: () => onOpenDocument(doc),
-                      onToggleSave: () => onToggleSave(doc),
-                      onToggleLike: () => onToggleLike(doc),
-                      onAdminReview: user.role == UserRole.admin
-                          ? (action) => onAdminReview(doc, action)
+                      isSaved: widget.savedIds.contains(doc.id),
+                      isLiked: widget.likedIds.contains(doc.id),
+                      isDownloaded: widget.downloadedIds.contains(doc.id),
+                      showStatus:
+                          doc.ownerId == widget.user.id ||
+                          widget.user.role == UserRole.admin,
+                      onTap: () => widget.onOpenDocument(doc),
+                      onToggleSave: () => widget.onToggleSave(doc),
+                      onToggleLike: () => widget.onToggleLike(doc),
+                      onAdminReview: widget.user.role == UserRole.admin
+                          ? (action) => widget.onAdminReview(doc, action)
                           : null,
                     ),
                   ),
@@ -263,26 +380,31 @@ class ExploreView extends StatelessWidget {
   }
 
   List<StudyDocument> _filterDocuments() {
-    final query = searchController.text.trim().toLowerCase();
-    final result = documents.where((doc) {
-      if (user.role != UserRole.admin &&
-          doc.ownerId != user.id &&
+    final query = _appliedQuery.trim().toLowerCase();
+    final result = widget.documents.where((doc) {
+      if (widget.user.role != UserRole.admin &&
+          doc.ownerId != widget.user.id &&
           doc.status != ReviewStatus.approved) {
         return false;
       }
       final matchesSearch =
           query.isEmpty ||
-          '${doc.title} ${doc.course} ${doc.description} ${doc.department} ${doc.ownerName} ${doc.fileName}'
+          '${doc.title} ${doc.course} ${doc.description} ${doc.department} ${doc.ownerName} ${doc.fileName} ${doc.category}'
               .toLowerCase()
               .contains(query);
       final matchesCategory = StudyCategories.matches(
         doc.category,
-        selectedCategory,
+        widget.selectedCategory,
       );
-      final matchesType = _matchesFileType(doc.fileName, selectedFileType);
+      final matchesType = _matchesFileType(
+        doc.fileName,
+        widget.selectedFileType,
+      );
       final matchesDept =
-          selectedDepartment == null || doc.department == selectedDepartment;
-      final matchesYear = selectedYear == null || doc.year == selectedYear;
+          widget.selectedDepartment == null ||
+          doc.department == widget.selectedDepartment;
+      final matchesYear =
+          widget.selectedYear == null || doc.year == widget.selectedYear;
       return matchesSearch &&
           matchesCategory &&
           matchesType &&
@@ -291,7 +413,7 @@ class ExploreView extends StatelessWidget {
     }).toList();
 
     result.sort(
-      (a, b) => switch (selectedSort) {
+      (a, b) => switch (widget.selectedSort) {
         'Oldest' => a.uploadedAt.compareTo(b.uploadedAt),
         'Most Downloaded' => b.downloadCount.compareTo(a.downloadCount),
         'Most Liked' => b.likeCount.compareTo(a.likeCount),
@@ -333,50 +455,53 @@ class _FilterChipButton extends StatelessWidget {
   final bool compact;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(right: 8),
-    child: Material(
-      color: selected ? AppColors.purple : Colors.white,
-      borderRadius: BorderRadius.circular(20),
-      child: InkWell(
-        onTap: onTap,
+  Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: Material(
+        color: selected ? palette.primary : palette.card,
         borderRadius: BorderRadius.circular(20),
-        child: Container(
-          padding: EdgeInsets.symmetric(
-            horizontal: compact ? 12 : 14,
-            vertical: compact ? 7 : 9,
-          ),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-              color: selected ? AppColors.purple : AppColors.border,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(20),
+          child: Container(
+            padding: EdgeInsets.symmetric(
+              horizontal: compact ? 11 : 13,
+              vertical: compact ? 6 : 8,
             ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (icon != null) ...[
-                Icon(
-                  icon,
-                  size: 15,
-                  color: selected ? Colors.white : AppColors.purple,
-                ),
-                const SizedBox(width: 6),
-              ],
-              Text(
-                label,
-                style: AppTypography.style(
-                  fontSize: compact ? 12 : 12.5,
-                  fontWeight: FontWeight.w600,
-                  color: selected ? Colors.white : AppColors.navy,
-                ),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: selected ? palette.primary : palette.border,
               ),
-            ],
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (icon != null) ...[
+                  Icon(
+                    icon,
+                    size: 14,
+                    color: selected ? Colors.white : palette.primary,
+                  ),
+                  const SizedBox(width: 5),
+                ],
+                Text(
+                  label,
+                  style: AppTypography.style(
+                    fontSize: compact ? 11.5 : 12,
+                    fontWeight: FontWeight.w600,
+                    color: selected ? Colors.white : palette.ink,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _FilterDropdown extends StatelessWidget {
@@ -395,58 +520,65 @@ class _FilterDropdown extends StatelessWidget {
   final bool allowClear;
 
   @override
-  Widget build(BuildContext context) => DropdownButtonFormField<String?>(
-    initialValue: value,
-    isExpanded: true,
-    icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 18),
-    style: AppTypography.style(
-      fontSize: 12.5,
-      fontWeight: FontWeight.w600,
-      color: AppColors.navy,
-    ),
-    decoration: InputDecoration(
-      isDense: true,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-      filled: true,
-      fillColor: Colors.white,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: AppColors.border),
+  Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+    return DropdownButtonFormField<String?>(
+      initialValue: value,
+      isExpanded: true,
+      icon: Icon(
+        Icons.keyboard_arrow_down_rounded,
+        size: 18,
+        color: palette.ink,
       ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: AppColors.border),
+      style: AppTypography.style(
+        fontSize: 12,
+        fontWeight: FontWeight.w600,
+        color: palette.ink,
       ),
-    ),
-    hint: Text(
-      hint,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: AppTypography.style(fontSize: 12.5, color: AppColors.muted),
-    ),
-    items: [
-      if (allowClear)
-        DropdownMenuItem<String?>(
-          value: null,
-          child: Text(
-            'All $hint',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppTypography.style(fontSize: 12.5, color: AppColors.slate),
-          ),
+      decoration: InputDecoration(
+        isDense: true,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+        filled: true,
+        fillColor: palette.card,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(11),
+          borderSide: BorderSide(color: palette.border),
         ),
-      ...options.map(
-        (item) => DropdownMenuItem<String?>(
-          value: item,
-          child: Text(
-            item,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppTypography.style(fontSize: 12.5, color: AppColors.navy),
-          ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(11),
+          borderSide: BorderSide(color: palette.border),
         ),
       ),
-    ],
-    onChanged: onChanged,
-  );
+      hint: Text(
+        hint,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: AppTypography.style(fontSize: 12, color: palette.muted),
+      ),
+      items: [
+        if (allowClear)
+          DropdownMenuItem<String?>(
+            value: null,
+            child: Text(
+              'All $hint',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.style(fontSize: 12, color: palette.slate),
+            ),
+          ),
+        ...options.map(
+          (item) => DropdownMenuItem<String?>(
+            value: item,
+            child: Text(
+              item,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.style(fontSize: 12, color: palette.ink),
+            ),
+          ),
+        ),
+      ],
+      onChanged: onChanged,
+    );
+  }
 }
