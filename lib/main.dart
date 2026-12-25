@@ -12,13 +12,20 @@ class StudyShareApp extends StatelessWidget {
   const StudyShareApp({super.key});
 
   @override
-  Widget build(BuildContext context) => ChangeNotifierProvider(
-    create: (_) => AuthController(AuthRepository()),
-    child: MaterialApp.router(
-      title: 'StudyShare',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.light,
-      routerConfig: appRouter,
+  Widget build(BuildContext context) => MultiProvider(
+    providers: [
+      ChangeNotifierProvider(create: (_) => AuthController(AuthRepository())),
+      ChangeNotifierProvider(create: (_) => ThemeController()..load()),
+    ],
+    child: Consumer<ThemeController>(
+      builder: (context, themeController, _) => MaterialApp.router(
+        title: 'StudyShare',
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.light,
+        darkTheme: AppTheme.dark,
+        themeMode: themeController.mode,
+        routerConfig: appRouter,
+      ),
     ),
   );
 }
