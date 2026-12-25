@@ -15,20 +15,14 @@ class UploadMaterialView extends StatefulWidget {
   const UploadMaterialView({
     super.key,
     required this.user,
-    required this.departments,
-    required this.years,
     required this.onSubmitted,
     required this.onBack,
-    required this.onExplore,
     required this.onOpenModeration,
   });
 
   final DemoUser user;
-  final List<String> departments;
-  final List<String> years;
   final VoidCallback onSubmitted;
   final VoidCallback onBack;
-  final VoidCallback onExplore;
   final VoidCallback onOpenModeration;
 
   @override
@@ -41,8 +35,6 @@ class _UploadMaterialViewState extends State<UploadMaterialView> {
   final _course = TextEditingController();
   final _description = TextEditingController();
 
-  String? _department;
-  String? _year;
   String? _category;
   PlatformFile? _file;
   Uint8List? _pickedBytes;
@@ -52,17 +44,6 @@ class _UploadMaterialViewState extends State<UploadMaterialView> {
   static final List<String> _categories = StudyCategories.items
       .map((item) => item.id)
       .toList();
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.departments.contains(widget.user.department)) {
-      _department = widget.user.department;
-    }
-    if (widget.years.contains(widget.user.year)) {
-      _year = widget.user.year;
-    }
-  }
 
   @override
   void dispose() {
@@ -81,7 +62,7 @@ class _UploadMaterialViewState extends State<UploadMaterialView> {
         children: [
           PageTopBar(
             title: 'Upload Material',
-            subtitle: 'Contributor Permissions',
+            subtitle: 'Student Uploads Only',
             onBack: widget.onBack,
           ),
           Expanded(
@@ -89,11 +70,9 @@ class _UploadMaterialViewState extends State<UploadMaterialView> {
               padding: const EdgeInsets.all(20),
               child: Center(
                 child: EmptyStateCard(
-                  icon: widget.user.role == UserRole.admin
-                      ? Icons.verified_user_outlined
-                      : Icons.info_outline_rounded,
+                  icon: Icons.verified_user_outlined,
                   title: 'Administrator Moderation Account',
-                  message: 'Administrator accounts moderate and verify student and lecturer submissions. Open the Review Queue to inspect pending resources.',
+                  message: 'Administrator accounts moderate and verify student submissions. Open the Review Queue to inspect pending resources.',
                   actionLabel: 'Open Review Queue',
                   onAction: widget.onOpenModeration,
                 ),
@@ -108,9 +87,7 @@ class _UploadMaterialViewState extends State<UploadMaterialView> {
       children: [
         PageTopBar(
           title: 'Upload Resource',
-          subtitle: widget.user.role == UserRole.lecturer
-              ? 'Share lecture notes, slides, or past exams'
-              : 'Share notes, slides, exams, or guides',
+          subtitle: 'Uploading to ${widget.user.department}',
           onBack: widget.onBack,
         ),
         Expanded(
@@ -119,6 +96,8 @@ class _UploadMaterialViewState extends State<UploadMaterialView> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
               children: [
+                _AutoAssignedProfileCard(user: widget.user),
+                const SizedBox(height: 12),
                 _FileDropzone(file: _file, onPick: _busy ? null : _pickFile),
                 if (_file != null) ...[
                   const SizedBox(height: 10),
@@ -144,7 +123,7 @@ class _UploadMaterialViewState extends State<UploadMaterialView> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Resource Information',
+                        'Resource Details',
                         style: AppTypography.style(
                           fontSize: 15,
                           fontWeight: FontWeight.w700,
@@ -153,7 +132,7 @@ class _UploadMaterialViewState extends State<UploadMaterialView> {
                       ),
                       const SizedBox(height: 3),
                       Text(
-                        'Clear titles and course codes help students find your material quickly.',
+                        'Clear titles and course codes help fellow ${widget.user.department} students find your upload.',
                         style: AppTypography.style(
                           fontSize: 12,
                           color: palette.muted,
@@ -174,8 +153,7 @@ class _UploadMaterialViewState extends State<UploadMaterialView> {
                           color: palette.ink,
                         ),
                         decoration: const InputDecoration(
-                          hintText:
-                              'e.g., Data Structures Lecture Notes Ch. 1–4',
+                          hintText: 'e.g., CS401 Compiler Design Notes',
                         ),
                       ),
                       const SizedBox(height: 11),
@@ -193,7 +171,7 @@ class _UploadMaterialViewState extends State<UploadMaterialView> {
                           color: palette.ink,
                         ),
                         decoration: const InputDecoration(
-                          hintText: 'e.g., CS201 Data Structures',
+                          hintText: 'e.g., CS401 Compiler Design',
                         ),
                       ),
                       const SizedBox(height: 11),
@@ -221,98 +199,6 @@ class _UploadMaterialViewState extends State<UploadMaterialView> {
                         onChanged: _busy
                             ? null
                             : (v) => setState(() => _category = v),
-                      ),
-                      const SizedBox(height: 11),
-                      LayoutBuilder(
-                        builder: (context, constraints) {
-                          final deptField = Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const _FieldLabel(
-                                icon: Icons.account_balance_outlined,
-                                label: 'Department *',
-                              ),
-                              DropdownButtonFormField<String>(
-                                initialValue: _department,
-                                isExpanded: true,
-                                validator: (v) => v == null ? 'Required' : null,
-                                style: AppTypography.style(
-                                  fontSize: 13,
-                                  color: palette.ink,
-                                ),
-                                decoration: const InputDecoration(
-                                  hintText: 'Department',
-                                ),
-                                items: widget.departments
-                                    .map(
-                                      (d) => DropdownMenuItem(
-                                        value: d,
-                                        child: Text(
-                                          d,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                    )
-                                    .toList(),
-                                onChanged: _busy
-                                    ? null
-                                    : (v) => setState(() => _department = v),
-                              ),
-                            ],
-                          );
-                          final yearField = Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const _FieldLabel(
-                                icon: Icons.calendar_today_outlined,
-                                label: 'Year *',
-                              ),
-                              DropdownButtonFormField<String>(
-                                initialValue: _year,
-                                isExpanded: true,
-                                validator: (v) => v == null ? 'Required' : null,
-                                style: AppTypography.style(
-                                  fontSize: 13,
-                                  color: palette.ink,
-                                ),
-                                decoration: const InputDecoration(
-                                  hintText: 'Academic year',
-                                ),
-                                items: widget.years
-                                    .map(
-                                      (y) => DropdownMenuItem(
-                                        value: y,
-                                        child: Text(
-                                          y,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                    )
-                                    .toList(),
-                                onChanged: _busy
-                                    ? null
-                                    : (v) => setState(() => _year = v),
-                              ),
-                            ],
-                          );
-
-                          if (constraints.maxWidth < 330) {
-                            return Column(
-                              children: [
-                                deptField,
-                                const SizedBox(height: 11),
-                                yearField,
-                              ],
-                            );
-                          }
-                          return Row(
-                            children: [
-                              Expanded(child: deptField),
-                              const SizedBox(width: 10),
-                              Expanded(child: yearField),
-                            ],
-                          );
-                        },
                       ),
                       const SizedBox(height: 11),
                       const _FieldLabel(
@@ -345,14 +231,14 @@ class _UploadMaterialViewState extends State<UploadMaterialView> {
                   child: Row(
                     children: [
                       Icon(
-                        Icons.info_outline_rounded,
+                        Icons.lock_outline_rounded,
                         size: 18,
                         color: palette.primary,
                       ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          'All student and lecturer uploads enter moderation review before becoming public in the library.',
+                          'New uploads remain pending until an administrator approves them. Once approved, they appear only in ${widget.user.department}.',
                           style: AppTypography.style(
                             fontSize: 12,
                             color: palette.ink,
@@ -517,6 +403,7 @@ class _UploadMaterialViewState extends State<UploadMaterialView> {
 
       if (mounted) setState(() => _progress = 0.7);
 
+      // Automatically assign all ownership & department fields from the authenticated student profile.
       await DocumentDemo.instance.add(
         widget.user,
         StudyDocument(
@@ -524,8 +411,10 @@ class _UploadMaterialViewState extends State<UploadMaterialView> {
           title: _title.text.trim(),
           description: _description.text.trim(),
           course: _course.text.trim(),
-          department: _department!,
-          year: _year!,
+          university: widget.user.university,
+          department: widget.user.department,
+          year: widget.user.year,
+          semester: widget.user.semester,
           category: _category!,
           fileName: _file!.name,
           fileSize: _file!.size,
@@ -559,6 +448,77 @@ class _UploadMaterialViewState extends State<UploadMaterialView> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(text)));
+  }
+}
+
+class _AutoAssignedProfileCard extends StatelessWidget {
+  const _AutoAssignedProfileCard({required this.user});
+
+  final DemoUser user;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+    return Container(
+      padding: const EdgeInsets.all(13),
+      decoration: BoxDecoration(
+        color: palette.card,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: palette.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.verified_outlined, size: 16, color: palette.primary),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'Assigned Automatically from Student Profile',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.style(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: palette.primary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              InfoBadge(
+                icon: Icons.location_city_outlined,
+                text: user.university,
+                foreground: palette.ink,
+                background: palette.chipBg,
+              ),
+              InfoBadge(
+                icon: Icons.account_balance_outlined,
+                text: user.department,
+              ),
+              InfoBadge(
+                icon: Icons.school_outlined,
+                text: '${user.year} • ${user.semester}',
+                foreground: palette.ink,
+                background: palette.chipBg,
+              ),
+              InfoBadge(
+                icon: Icons.badge_outlined,
+                text: '${user.name} (${user.id})',
+                foreground: palette.ink,
+                background: palette.chipBg,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 }
 
