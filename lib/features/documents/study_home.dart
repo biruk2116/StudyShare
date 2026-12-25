@@ -1,3 +1,8 @@
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -13,7 +18,7 @@ import 'views/saved_view.dart';
 import 'views/upload_view.dart';
 import 'widgets/common_states.dart';
 
-enum _SecondaryView { none, notifications, myUploads, moderation }
+enum _SecondaryView { none, saved, myUploads, moderation }
 
 class _WorkspaceSnapshot {
   const _WorkspaceSnapshot({
@@ -63,7 +68,11 @@ class _StudyHomeState extends State<StudyHome> {
   ];
 
   final _searchController = TextEditingController();
-  late Future<_WorkspaceSnapshot> _workspaceFuture;
+  final Set<String> _reviewingIds = {};
+
+  _WorkspaceSnapshot? _snapshot;
+  Object? _loadError;
+  bool _loading = true;
   String? _loadedUserId;
 
   int _tab = 0;
@@ -76,13 +85,18 @@ class _StudyHomeState extends State<StudyHome> {
   String? _year;
   String _sort = 'Newest';
 
+  bool get _canPopRoot =>
+      _selectedDocument == null &&
+      _secondaryView == _SecondaryView.none &&
+      _tab == 0;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final user = context.read<AuthController>().currentUser;
     if (user != null && user.id != _loadedUserId) {
       _loadedUserId = user.id;
-      _workspaceFuture = _loadWorkspace(user.id);
+      _fetchWorkspace(user.id);
     }
   }
 
@@ -92,35 +106,53 @@ class _StudyHomeState extends State<StudyHome> {
     super.dispose();
   }
 
-  Future<_WorkspaceSnapshot> _loadWorkspace(String userId) async {
-    final results = await Future.wait([
-      DocumentDemo.instance.all(),
-      DocumentDemo.instance.savedDocumentIds(userId),
-      DocumentDemo.instance.likedDocumentIds(userId),
-      DocumentDemo.instance.downloadedDocumentIds(userId),
-      DocumentDemo.instance.readNotificationIds(),
-    ]);
-    return _WorkspaceSnapshot(
-      documents: results[0] as List<StudyDocument>,
-      savedIds: results[1] as Set<String>,
-      likedIds: results[2] as Set<String>,
-      downloadedIds: results[3] as Set<String>,
-      readNotificationIds: results[4] as Set<String>,
-    );
+  Future<void> _fetchWorkspace(String userId) async {
+    try {
+      final results = await Future.wait([
+        DocumentDemo.instance.all(),
+        DocumentDemo.instance.savedDocumentIds(userId),
+        DocumentDemo.instance.likedDocumentIds(userId),
+        DocumentDemo.instance.downloadedDocumentIds(userId),
+        DocumentDemo.instance.readNotificationIds(),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _snapshot = _WorkspaceSnapshot(
+          documents: results[0] as List<StudyDocument>,
+          savedIds: results[1] as Set<String>,
+          likedIds: results[2] as Set<String>,
+          downloadedIds: results[3] as Set<String>,
+          readNotificationIds: results[4] as Set<String>,
+        );
+        _loadError = null;
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loadError = error;
+        _loading = false;
+      });
+    }
   }
 
-  Future<void> _refresh(DemoUser user) async {
-    final future = _loadWorkspace(user.id);
-    setState(() => _workspaceFuture = future);
-    await future;
-  }
-
-  void _reload(DemoUser user) {
-    setState(() => _workspaceFuture = _loadWorkspace(user.id));
+  void _handleSystemBack() {
+    if (_selectedDocument != null) {
+      setState(() => _selectedDocument = null);
+      return;
+    }
+    if (_secondaryView != _SecondaryView.none) {
+      setState(() => _secondaryView = _SecondaryView.none);
+      return;
+    }
+    if (_tab != 0) {
+      setState(() => _tab = 0);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
     final auth = context.watch<AuthController>();
     final user = auth.currentUser;
     if (user == null) {
@@ -130,92 +162,117 @@ class _StudyHomeState extends State<StudyHome> {
       return const Scaffold();
     }
 
-    return FutureBuilder<_WorkspaceSnapshot>(
-      future: _workspaceFuture,
-      builder: (context, snapshot) {
-        if (snapshot.hasError) {
-          return Scaffold(
-            backgroundColor: AppColors.lavender,
-            body: SafeArea(
-              child: ErrorStateView(
-                message: 'Could not load study materials: ${snapshot.error}',
-                onRetry: () => _reload(user),
-              ),
-            ),
-            bottomNavigationBar: _bottomNavigation(user),
-          );
-        }
+    Widget content;
+    int unreadCount = 0;
+    int pendingCount = 0;
 
-        if (!snapshot.hasData) {
-          return Scaffold(
-            backgroundColor: AppColors.lavender,
-            body: const SafeArea(child: LoadingStateView()),
-            bottomNavigationBar: _bottomNavigation(user),
-          );
-        }
+    if (_loadError != null && _snapshot == null) {
+      content = ErrorStateView(
+        message: 'Could not load study materials: $_loadError',
+        onRetry: () {
+          setState(() {
+            _loading = true;
+            _loadError = null;
+          });
+          _fetchWorkspace(user.id);
+        },
+      );
+    } else if (_loading && _snapshot == null) {
+      content = const LoadingStateView();
+    } else {
+      final data = _snapshot!;
+      final activeDoc = _resolveSelectedDocument(data.documents);
+      unreadCount = _unreadNotificationCount(
+        user,
+        data.documents,
+        data.readNotificationIds,
+      );
+      pendingCount = data.documents
+          .where((d) => d.status == ReviewStatus.pending)
+          .length;
 
-        final data = snapshot.data!;
-        final activeDoc = _resolveSelectedDocument(data.documents);
-        final unreadCount = _unreadNotificationCount(
-          user,
-          data.documents,
-          data.readNotificationIds,
-        );
-
-        final body = activeDoc != null
-            ? DocumentDetailsView(
+      content = activeDoc != null
+          ? DocumentDetailsView(
+              user: user,
+              document: activeDoc,
+              isSaved: data.savedIds.contains(activeDoc.id),
+              isLiked: data.likedIds.contains(activeDoc.id),
+              isDownloaded: data.downloadedIds.contains(activeDoc.id),
+              onBack: () => setState(() => _selectedDocument = null),
+              onToggleSave: () => _toggleSave(user, activeDoc),
+              onToggleLike: () => _toggleLike(user, activeDoc),
+              onDownload: () => _downloadDocument(user, activeDoc),
+              onDelete: () => _deleteDocument(user, activeDoc),
+              onAdminReview: (action) => _review(activeDoc, user, action),
+              onMessage: _message,
+            )
+          : switch (_secondaryView) {
+              _SecondaryView.saved => SavedResourcesView(
                 user: user,
-                document: activeDoc,
-                isSaved: data.savedIds.contains(activeDoc.id),
-                isLiked: data.likedIds.contains(activeDoc.id),
-                isDownloaded: data.downloadedIds.contains(activeDoc.id),
-                onBack: () => setState(() => _selectedDocument = null),
-                onToggleSave: () => _toggleSave(user, activeDoc),
-                onToggleLike: () => _toggleLike(user, activeDoc),
-                onDownload: () => _downloadDocument(user, activeDoc),
-                onDelete: () => _deleteDocument(user, activeDoc),
-                onAdminReview: (action) => _review(activeDoc, user, action),
-                onMessage: _message,
-              )
-            : switch (_secondaryView) {
-                _SecondaryView.notifications => NotificationsView(
-                  user: user,
-                  documents: data.documents,
-                  onBack: () =>
-                      setState(() => _secondaryView = _SecondaryView.none),
-                  onMarkedRead: () => _reload(user),
-                  onOpenDocument: _openDocument,
-                ),
-                _SecondaryView.myUploads => MyUploadsView(
-                  user: user,
-                  documents: data.documents,
-                  savedIds: data.savedIds,
-                  likedIds: data.likedIds,
-                  downloadedIds: data.downloadedIds,
-                  onBack: () =>
-                      setState(() => _secondaryView = _SecondaryView.none),
-                  onOpenUpload: () => _selectTab(2, user),
-                  onOpenDocument: _openDocument,
-                  onToggleSave: (doc) => _toggleSave(user, doc),
-                  onToggleLike: (doc) => _toggleLike(user, doc),
-                ),
-                _SecondaryView.moderation => ModerationQueueView(
-                  user: user,
-                  documents: data.documents,
-                  onBack: () =>
-                      setState(() => _secondaryView = _SecondaryView.none),
-                  onOpenDocument: _openDocument,
-                  onAdminReview: (doc, action) => _review(doc, user, action),
-                ),
-                _SecondaryView.none => _tabPage(user, data, unreadCount),
-              };
+                documents: data.documents,
+                savedIds: data.savedIds,
+                likedIds: data.likedIds,
+                downloadedIds: data.downloadedIds,
+                onRefresh: () => _fetchWorkspace(user.id),
+                onOpenDocument: _openDocument,
+                onToggleSave: (doc) => _toggleSave(user, doc),
+                onToggleLike: (doc) => _toggleLike(user, doc),
+                onExplore: () => _selectTab(1, user),
+                onBack: () =>
+                    setState(() => _secondaryView = _SecondaryView.none),
+              ),
+              _SecondaryView.myUploads => MyUploadsView(
+                user: user,
+                documents: data.documents,
+                savedIds: data.savedIds,
+                likedIds: data.likedIds,
+                downloadedIds: data.downloadedIds,
+                onBack: () =>
+                    setState(() => _secondaryView = _SecondaryView.none),
+                onOpenUpload: () => _selectTab(2, user),
+                onOpenDocument: _openDocument,
+                onToggleSave: (doc) => _toggleSave(user, doc),
+                onToggleLike: (doc) => _toggleLike(user, doc),
+              ),
+              _SecondaryView.moderation => ModerationQueueView(
+                user: user,
+                documents: data.documents,
+                reviewingIds: _reviewingIds,
+                onBack: () =>
+                    setState(() => _secondaryView = _SecondaryView.none),
+                onOpenDocument: _openDocument,
+                onAdminReview: (doc, action) => _review(doc, user, action),
+              ),
+              _SecondaryView.none => _tabPage(user, data, unreadCount),
+            };
+    }
 
-        return Scaffold(
-          backgroundColor: AppColors.lavender,
-          body: SafeArea(child: body),
-          bottomNavigationBar: _bottomNavigation(user),
-        );
+    return PopScope(
+      canPop: _canPopRoot,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) {
+          _handleSystemBack();
+        }
       },
+      child: Scaffold(
+        backgroundColor: palette.canvas,
+        body: SafeArea(
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 160),
+            child: KeyedSubtree(
+              key: ValueKey(
+                '${_tab}_${_secondaryView.name}_${_selectedDocument?.id}',
+              ),
+              child: content,
+            ),
+          ),
+        ),
+        bottomNavigationBar: _bottomNavigation(
+          user: user,
+          unreadCount: unreadCount,
+          pendingCount: pendingCount,
+        ),
+      ),
     );
   }
 
@@ -253,7 +310,7 @@ class _StudyHomeState extends State<StudyHome> {
       likedIds: data.likedIds,
       downloadedIds: data.downloadedIds,
       unreadNotificationsCount: unreadNotificationsCount,
-      onRefresh: () => _refresh(user),
+      onRefresh: () => _fetchWorkspace(user.id),
       onOpenSearch: () => setState(() {
         _tab = 1;
         _secondaryView = _SecondaryView.none;
@@ -266,7 +323,10 @@ class _StudyHomeState extends State<StudyHome> {
         _selectedDocument = null;
       }),
       onOpenUpload: () => _selectTab(2, user),
-      onOpenSaved: () => _selectTab(3, user),
+      onOpenSaved: () => setState(() {
+        _secondaryView = _SecondaryView.saved;
+        _selectedDocument = null;
+      }),
       onOpenMyUploads: () => setState(() {
         _secondaryView = _SecondaryView.myUploads;
         _selectedDocument = null;
@@ -276,10 +336,7 @@ class _StudyHomeState extends State<StudyHome> {
         _selectedDocument = null;
       }),
       onOpenProfile: () => _selectTab(4, user),
-      onOpenNotifications: () => setState(() {
-        _secondaryView = _SecondaryView.notifications;
-        _selectedDocument = null;
-      }),
+      onOpenNotifications: () => _selectTab(3, user),
       onOpenExploreSorted: (sort) => setState(() {
         _sort = sort;
         _tab = 1;
@@ -319,46 +376,51 @@ class _StudyHomeState extends State<StudyHome> {
         _year = null;
         _sort = 'Newest';
       }),
-      onRefresh: () => _refresh(user),
+      onRefresh: () => _fetchWorkspace(user.id),
       onOpenDocument: _openDocument,
       onToggleSave: (doc) => _toggleSave(user, doc),
       onToggleLike: (doc) => _toggleLike(user, doc),
       onAdminReview: (doc, action) => _review(doc, user, action),
       onBack: () => _selectTab(0, user),
     ),
-    2 => UploadMaterialView(
-      user: user,
-      departments: _departments,
-      years: _years,
-      onSubmitted: () {
-        _reload(user);
-        setState(() {
-          _secondaryView = _SecondaryView.myUploads;
-          _selectedDocument = null;
-        });
-        _message(
-          'Submitted for review! Track approval status in My Uploads.',
-        );
-      },
-      onBack: () => _selectTab(0, user),
-      onExplore: () => _selectTab(1, user),
-      onOpenModeration: () => setState(() {
-        _secondaryView = _SecondaryView.moderation;
-        _selectedDocument = null;
-      }),
-    ),
-    3 => SavedResourcesView(
+    2 =>
+      user.role == UserRole.admin
+          ? ModerationQueueView(
+              user: user,
+              documents: data.documents,
+              reviewingIds: _reviewingIds,
+              onBack: () => _selectTab(0, user),
+              onOpenDocument: _openDocument,
+              onAdminReview: (doc, action) => _review(doc, user, action),
+            )
+          : UploadMaterialView(
+              user: user,
+              departments: _departments,
+              years: _years,
+              onSubmitted: () async {
+                await _fetchWorkspace(user.id);
+                if (!mounted) return;
+                setState(() {
+                  _secondaryView = _SecondaryView.myUploads;
+                  _selectedDocument = null;
+                });
+                _message(
+                  'Submitted for review! Track approval status in My Uploads.',
+                );
+              },
+              onBack: () => _selectTab(0, user),
+              onExplore: () => _selectTab(1, user),
+              onOpenModeration: () => setState(() {
+                _secondaryView = _SecondaryView.moderation;
+                _selectedDocument = null;
+              }),
+            ),
+    3 => NotificationsView(
       user: user,
       documents: data.documents,
-      savedIds: data.savedIds,
-      likedIds: data.likedIds,
-      downloadedIds: data.downloadedIds,
-      onRefresh: () => _refresh(user),
-      onOpenDocument: _openDocument,
-      onToggleSave: (doc) => _toggleSave(user, doc),
-      onToggleLike: (doc) => _toggleLike(user, doc),
-      onExplore: () => _selectTab(1, user),
       onBack: () => _selectTab(0, user),
+      onMarkedRead: () => _fetchWorkspace(user.id),
+      onOpenDocument: _openDocument,
     ),
     _ => ProfileView(
       user: user,
@@ -373,75 +435,98 @@ class _StudyHomeState extends State<StudyHome> {
         _secondaryView = _SecondaryView.moderation;
         _selectedDocument = null;
       }),
-      onOpenSaved: () => _selectTab(3, user),
-      onOpenNotifications: () => setState(() {
-        _secondaryView = _SecondaryView.notifications;
+      onOpenSaved: () => setState(() {
+        _secondaryView = _SecondaryView.saved;
         _selectedDocument = null;
       }),
+      onOpenNotifications: () => _selectTab(3, user),
       onShowInfo: _showInfo,
       onLogout: _logout,
       onBack: () => _selectTab(0, user),
     ),
   };
 
-  Widget _bottomNavigation(DemoUser user) => Container(
-    decoration: const BoxDecoration(
-      color: Colors.white,
-      border: Border(top: BorderSide(color: AppColors.border)),
-    ),
-    child: SafeArea(
-      top: false,
-      child: SizedBox(
-        height: 66,
-        child: Row(
-          children: [
-            _navItem(
-              0,
-              Icons.home_outlined,
-              Icons.home_rounded,
-              'Home',
-              user,
-            ),
-            _navItem(
-              1,
-              Icons.explore_outlined,
-              Icons.explore_rounded,
-              'Explore',
-              user,
-            ),
-            _uploadNavItem(user),
-            _navItem(
-              3,
-              Icons.bookmark_border_rounded,
-              Icons.bookmark_rounded,
-              'Saved',
-              user,
-            ),
-            _navItem(
-              4,
-              Icons.person_outline_rounded,
-              Icons.person_rounded,
-              'Profile',
-              user,
-            ),
-          ],
+  Widget _bottomNavigation({
+    required DemoUser user,
+    required int unreadCount,
+    required int pendingCount,
+  }) {
+    final palette = AppPalette.of(context);
+    final isAdmin = user.role == UserRole.admin;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: palette.card,
+        border: Border(top: BorderSide(color: palette.border)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: 62,
+          child: Row(
+            children: [
+              _navItem(
+                index: 0,
+                icon: Icons.home_outlined,
+                activeIcon: Icons.home_rounded,
+                label: 'Home',
+                user: user,
+              ),
+              _navItem(
+                index: 1,
+                icon: Icons.explore_outlined,
+                activeIcon: Icons.explore_rounded,
+                label: 'Explore',
+                user: user,
+              ),
+              _navItem(
+                index: 2,
+                icon: isAdmin
+                    ? Icons.fact_check_outlined
+                    : Icons.cloud_upload_outlined,
+                activeIcon: isAdmin
+                    ? Icons.fact_check_rounded
+                    : Icons.cloud_upload_rounded,
+                label: isAdmin ? 'Review' : 'Upload',
+                user: user,
+                badgeCount: isAdmin ? pendingCount : 0,
+              ),
+              _navItem(
+                index: 3,
+                icon: Icons.notifications_outlined,
+                activeIcon: Icons.notifications_rounded,
+                label: 'Alerts',
+                user: user,
+                badgeCount: unreadCount,
+              ),
+              _navItem(
+                index: 4,
+                icon: Icons.person_outline_rounded,
+                activeIcon: Icons.person_rounded,
+                label: 'Profile',
+                user: user,
+              ),
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 
-  Widget _navItem(
-    int index,
-    IconData icon,
-    IconData activeIcon,
-    String label,
-    DemoUser user,
-  ) {
+  Widget _navItem({
+    required int index,
+    required IconData icon,
+    required IconData activeIcon,
+    required String label,
+    required DemoUser user,
+    int badgeCount = 0,
+  }) {
+    final palette = AppPalette.of(context);
     final selected =
         _tab == index &&
         _secondaryView == _SecondaryView.none &&
         _selectedDocument == null;
-    final color = selected ? AppColors.purple : AppColors.muted;
+    final color = selected ? palette.primary : palette.muted;
 
     return Expanded(
       child: InkWell(
@@ -449,14 +534,49 @@ class _StudyHomeState extends State<StudyHome> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 160),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-              decoration: BoxDecoration(
-                color: selected ? AppColors.surfaceTint : Colors.transparent,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Icon(selected ? activeIcon : icon, size: 22, color: color),
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 150),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: selected ? palette.primarySoft : Colors.transparent,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(
+                    selected ? activeIcon : icon,
+                    size: 21,
+                    color: color,
+                  ),
+                ),
+                if (badgeCount > 0)
+                  Positioned(
+                    right: 2,
+                    top: -2,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 1,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.pdfFg,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        badgeCount > 9 ? '9+' : '$badgeCount',
+                        style: AppTypography.style(
+                          fontSize: 9,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
             const SizedBox(height: 2),
             Text(
@@ -464,8 +584,8 @@ class _StudyHomeState extends State<StudyHome> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: AppTypography.style(
-                fontSize: 11.5,
-                height: 1.15,
+                fontSize: 11,
+                height: 1.1,
                 fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                 color: color,
               ),
@@ -476,56 +596,7 @@ class _StudyHomeState extends State<StudyHome> {
     );
   }
 
-  Widget _uploadNavItem(DemoUser user) {
-    final selected =
-        _tab == 2 &&
-        _secondaryView == _SecondaryView.none &&
-        _selectedDocument == null;
-    return Expanded(
-      child: InkWell(
-        onTap: () => _selectTab(2, user),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
-              decoration: BoxDecoration(
-                color: selected ? AppColors.deepPurple : AppColors.purple,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: const Icon(
-                Icons.cloud_upload_rounded,
-                color: Colors.white,
-                size: 21,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              'Upload',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppTypography.style(
-                fontSize: 11.5,
-                height: 1.15,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-                color: selected ? AppColors.purple : AppColors.navy,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   void _selectTab(int index, DemoUser user) {
-    if (index == 2 && user.role != UserRole.student) {
-      setState(() {
-        _tab = 2;
-        _secondaryView = _SecondaryView.none;
-        _selectedDocument = null;
-      });
-      return;
-    }
     setState(() {
       _tab = index;
       _secondaryView = _SecondaryView.none;
@@ -540,7 +611,7 @@ class _StudyHomeState extends State<StudyHome> {
   Future<void> _toggleSave(DemoUser user, StudyDocument doc) async {
     try {
       final saved = await DocumentDemo.instance.toggleSaved(user.id, doc.id);
-      _reload(user);
+      await _fetchWorkspace(user.id);
       _message(
         saved
             ? 'Saved “${doc.title}” to your library.'
@@ -554,7 +625,7 @@ class _StudyHomeState extends State<StudyHome> {
   Future<void> _toggleLike(DemoUser user, StudyDocument doc) async {
     try {
       await DocumentDemo.instance.toggleLike(user.id, doc.id);
-      _reload(user);
+      await _fetchWorkspace(user.id);
     } catch (error) {
       _message(error.toString().replaceFirst('Exception: ', ''));
     }
@@ -563,12 +634,48 @@ class _StudyHomeState extends State<StudyHome> {
   Future<void> _downloadDocument(DemoUser user, StudyDocument doc) async {
     try {
       final updated = await DocumentDemo.instance.recordDownload(user, doc.id);
-      _reload(user);
-      _message(
-        'Downloaded “${updated.fileName}” (${updated.downloadCount} total downloads).',
-      );
+      await _fetchWorkspace(user.id);
+      final payload = updated.buildDownloadPayload();
+      String? savedLocation;
+      try {
+        savedLocation = await FilePicker.platform.saveFile(
+          dialogTitle: 'Save StudyShare Resource',
+          fileName: payload.exportFileName,
+          bytes: payload.bytes,
+        );
+      } catch (_) {
+        savedLocation = await _saveFallbackTempCopy(
+          payload.exportFileName,
+          payload.bytes,
+        );
+      }
+
+      final label = payload.isOriginalFile
+          ? 'Downloaded “${payload.exportFileName}”'
+          : 'Exported summary “${payload.exportFileName}”';
+      final destination = savedLocation != null && savedLocation.isNotEmpty
+          ? ' to $savedLocation'
+          : '';
+      _message('$label$destination (${updated.downloadCount} downloads).');
     } catch (error) {
       _message(error.toString().replaceFirst('Exception: ', ''));
+    }
+  }
+
+  Future<String?> _saveFallbackTempCopy(
+    String fileName,
+    Uint8List bytes,
+  ) async {
+    if (kIsWeb) return null;
+    try {
+      final sanitized = fileName.replaceAll(RegExp(r'[^\w.\-]'), '_');
+      final file = File(
+        '${Directory.systemTemp.path}${Platform.pathSeparator}$sanitized',
+      );
+      file.writeAsBytesSync(bytes, flush: true);
+      return file.path;
+    } catch (_) {
+      return null;
     }
   }
 
@@ -577,7 +684,7 @@ class _StudyHomeState extends State<StudyHome> {
       await DocumentDemo.instance.remove(user, doc.id);
       if (mounted) {
         setState(() => _selectedDocument = null);
-        _reload(user);
+        await _fetchWorkspace(user.id);
         _message('Removed “${doc.title}”.');
       }
     } catch (error) {
@@ -586,6 +693,8 @@ class _StudyHomeState extends State<StudyHome> {
   }
 
   Future<void> _review(StudyDocument doc, DemoUser actor, String action) async {
+    if (_reviewingIds.contains(doc.id)) return;
+
     var reason = '';
     if (action == 'reject') {
       final input = TextEditingController();
@@ -624,6 +733,7 @@ class _StudyHomeState extends State<StudyHome> {
       reason = result;
     }
 
+    setState(() => _reviewingIds.add(doc.id));
     try {
       await DocumentDemo.instance.review(
         actor,
@@ -631,7 +741,7 @@ class _StudyHomeState extends State<StudyHome> {
         action == 'approve' ? ReviewStatus.approved : ReviewStatus.rejected,
         reason,
       );
-      _reload(actor);
+      await _fetchWorkspace(actor.id);
       _message(
         action == 'approve'
             ? 'Approved “${doc.title}”.'
@@ -639,6 +749,10 @@ class _StudyHomeState extends State<StudyHome> {
       );
     } catch (error) {
       _message(error.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) {
+        setState(() => _reviewingIds.remove(doc.id));
+      }
     }
   }
 
@@ -666,10 +780,7 @@ class _StudyHomeState extends State<StudyHome> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        SnackBar(
-          behavior: SnackBarBehavior.floating,
-          content: Text(message),
-        ),
+        SnackBar(duration: const Duration(seconds: 2), content: Text(message)),
       );
   }
 }
