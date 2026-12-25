@@ -1,6 +1,7 @@
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/constants/academic_catalog.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../auth/data/auth_repository.dart';
 import '../document_demo.dart';
@@ -13,6 +14,7 @@ class HomeDashboardView extends StatelessWidget {
     super.key,
     required this.user,
     required this.documents,
+    required this.departmentCount,
     required this.savedIds,
     required this.likedIds,
     required this.downloadedIds,
@@ -24,6 +26,7 @@ class HomeDashboardView extends StatelessWidget {
     required this.onOpenSaved,
     required this.onOpenMyUploads,
     required this.onOpenModeration,
+    required this.onOpenManageDepartments,
     required this.onOpenProfile,
     required this.onOpenNotifications,
     required this.onOpenExploreSorted,
@@ -35,6 +38,7 @@ class HomeDashboardView extends StatelessWidget {
 
   final DemoUser user;
   final List<StudyDocument> documents;
+  final int departmentCount;
   final Set<String> savedIds;
   final Set<String> likedIds;
   final Set<String> downloadedIds;
@@ -46,6 +50,7 @@ class HomeDashboardView extends StatelessWidget {
   final VoidCallback onOpenSaved;
   final VoidCallback onOpenMyUploads;
   final VoidCallback onOpenModeration;
+  final VoidCallback onOpenManageDepartments;
   final VoidCallback onOpenProfile;
   final VoidCallback onOpenNotifications;
   final ValueChanged<String> onOpenExploreSorted;
@@ -60,20 +65,16 @@ class HomeDashboardView extends StatelessWidget {
     final textScale = MediaQuery.textScalerOf(context)
         .scale(1.0)
         .clamp(1.0, 1.4);
+    final isAdmin = user.role == UserRole.admin;
+    final shortDept = AcademicCatalog.shortDepartmentName(user.department);
 
-    final approvedDocs = documents
+    // Defensive filter (data layer already enforces visibleTo(user)).
+    final scopedDocs = documents.where((d) => canAccess(user, d)).toList();
+    final approvedDocs = scopedDocs
         .where((d) => d.status == ReviewStatus.approved)
         .toList();
-    final visibleDocs = documents
-        .where(
-          (d) =>
-              d.status == ReviewStatus.approved ||
-              d.ownerId == user.id ||
-              user.role == UserRole.admin,
-        )
-        .toList();
-    final myDocs = documents.where((d) => d.ownerId == user.id).toList();
-    final pendingDocs = documents
+    final myDocs = scopedDocs.where((d) => d.ownerId == user.id).toList();
+    final pendingDocs = scopedDocs
         .where((d) => d.status == ReviewStatus.pending)
         .toList();
 
@@ -86,12 +87,16 @@ class HomeDashboardView extends StatelessWidget {
             .where((d) => StudyCategories.matches(d.category, 'Exams'))
             .toList()
           ..sort((a, b) => b.uploadedAt.compareTo(a.uploadedAt));
-
-    final recommendedDocs = _buildRecommended(approvedDocs);
-    final totalDownloads = visibleDocs.fold<int>(
-      0,
-      (sum, doc) => sum + doc.downloadCount,
-    );
+    final lectureNoteDocs =
+        approvedDocs
+            .where((d) => StudyCategories.matches(d.category, 'Lecture Notes'))
+            .toList()
+          ..sort((a, b) => b.uploadedAt.compareTo(a.uploadedAt));
+    final assignmentDocs =
+        approvedDocs
+            .where((d) => StudyCategories.matches(d.category, 'Assignments'))
+            .toList()
+          ..sort((a, b) => b.uploadedAt.compareTo(a.uploadedAt));
 
     return RefreshIndicator(
       color: palette.primary,
@@ -108,14 +113,18 @@ class HomeDashboardView extends StatelessWidget {
           const SizedBox(height: 12),
           _WelcomeHeader(user: user),
           const SizedBox(height: 12),
-          _SearchTriggerBar(onTap: onOpenSearch),
+          _SearchTriggerBar(
+            hint: isAdmin
+                ? 'Search all departments & submissions…'
+                : 'Search $shortDept notes, exams, courses…',
+            onTap: onOpenSearch,
+          ),
           const SizedBox(height: 14),
           _QuickActionBanner(
             user: user,
             pendingCount: pendingDocs.length,
             onUpload: onOpenUpload,
             onModeration: onOpenModeration,
-            onExplore: () => onOpenExploreSorted('Newest'),
           ),
           const SizedBox(height: 12),
           _StatsStrip(
@@ -124,13 +133,15 @@ class HomeDashboardView extends StatelessWidget {
             myUploadsCount: myDocs.length,
             savedCount: savedIds.length,
             pendingCount: pendingDocs.length,
-            totalDownloads: totalDownloads,
+            departmentCount: departmentCount,
+            shortDept: shortDept,
             onExplore: () => onOpenExploreSorted('Newest'),
             onMyUploads: onOpenMyUploads,
             onSaved: onOpenSaved,
             onModeration: onOpenModeration,
+            onManageDepartments: onOpenManageDepartments,
           ),
-          if (user.role == UserRole.admin && pendingDocs.isNotEmpty) ...[
+          if (isAdmin) ...[
             const SizedBox(height: 20),
             SectionHeader(
               title: 'Pending Review',
@@ -139,26 +150,35 @@ class HomeDashboardView extends StatelessWidget {
               onAction: onOpenModeration,
             ),
             const SizedBox(height: 8),
-            ...pendingDocs
-                .take(2)
-                .map(
-                  (doc) => ResourceCard(
-                    document: doc,
-                    isSaved: savedIds.contains(doc.id),
-                    isLiked: likedIds.contains(doc.id),
-                    isDownloaded: downloadedIds.contains(doc.id),
-                    showStatus: true,
-                    onTap: () => onOpenDocument(doc),
-                    onToggleSave: () => onToggleSave(doc),
-                    onToggleLike: () => onToggleLike(doc),
-                    onAdminReview: (action) => onAdminReview(doc, action),
+            if (pendingDocs.isEmpty)
+              const EmptyStateCard(
+                icon: Icons.verified_rounded,
+                title: 'All Caught Up',
+                message: 'There are no pending documents to review.',
+              )
+            else
+              ...pendingDocs
+                  .take(3)
+                  .map(
+                    (doc) => ResourceCard(
+                      document: doc,
+                      isSaved: savedIds.contains(doc.id),
+                      isLiked: likedIds.contains(doc.id),
+                      isDownloaded: downloadedIds.contains(doc.id),
+                      showStatus: true,
+                      onTap: () => onOpenDocument(doc),
+                      onToggleSave: () => onToggleSave(doc),
+                      onToggleLike: () => onToggleLike(doc),
+                      onAdminReview: (action) => onAdminReview(doc, action),
+                    ),
                   ),
-                ),
           ],
           const SizedBox(height: 20),
           SectionHeader(
-            title: 'Browse Categories',
-            subtitle: 'Explore by study format',
+            title: isAdmin ? 'Categories' : '$shortDept Categories',
+            subtitle: isAdmin
+                ? 'Overview across departments'
+                : 'Resources inside ${user.department}',
             actionLabel: 'See all',
             onAction: () => onSelectCategory('All'),
           ),
@@ -167,45 +187,15 @@ class HomeDashboardView extends StatelessWidget {
             approvedDocs: approvedDocs,
             onSelectCategory: onSelectCategory,
           ),
-          if (recommendedDocs.isNotEmpty) ...[
-            const SizedBox(height: 20),
-            SectionHeader(
-              title: 'Recommended for You',
-              subtitle: user.role == UserRole.admin
-                  ? 'Top picks across departments'
-                  : 'Curated for ${user.department}',
-              actionLabel: 'See all',
-              onAction: () => onOpenExploreSorted('Most Liked'),
-            ),
-            const SizedBox(height: 8),
-            SizedBox(
-              height: 210 * textScale,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: recommendedDocs.take(5).length,
-                separatorBuilder: (_, _) => const SizedBox(width: 10),
-                itemBuilder: (context, index) {
-                  final doc = recommendedDocs[index];
-                  return CompactResourceCard(
-                    document: doc,
-                    isSaved: savedIds.contains(doc.id),
-                    isLiked: likedIds.contains(doc.id),
-                    highlightBadge: doc.department == user.department
-                        ? 'Your Dept'
-                        : null,
-                    onTap: () => onOpenDocument(doc),
-                    onToggleSave: () => onToggleSave(doc),
-                    onToggleLike: () => onToggleLike(doc),
-                  );
-                },
-              ),
-            ),
-          ],
           if (popularDocs.isNotEmpty) ...[
             const SizedBox(height: 20),
             SectionHeader(
-              title: 'Popular & Featured',
-              subtitle: 'Most downloaded by students',
+              title: isAdmin
+                  ? 'Popular Materials'
+                  : 'Popular $shortDept Materials',
+              subtitle: isAdmin
+                  ? 'Most downloaded across departments'
+                  : 'Most downloaded in ${user.department}',
               actionLabel: 'See all',
               onAction: () => onOpenExploreSorted('Most Downloaded'),
             ),
@@ -234,8 +224,12 @@ class HomeDashboardView extends StatelessWidget {
           if (examDocs.isNotEmpty) ...[
             const SizedBox(height: 20),
             SectionHeader(
-              title: 'Latest Exam Papers',
-              subtitle: 'Past midterms & finals',
+              title: isAdmin
+                  ? 'Latest Examinations'
+                  : 'Department Examinations',
+              subtitle: isAdmin
+                  ? 'Approved past exams'
+                  : '$shortDept past midterms & finals',
               actionLabel: 'See all',
               onAction: () => onSelectCategory('Exams'),
             ),
@@ -254,10 +248,60 @@ class HomeDashboardView extends StatelessWidget {
                   ),
                 ),
           ],
+          if (!isAdmin && lectureNoteDocs.isNotEmpty) ...[
+            const SizedBox(height: 20),
+            SectionHeader(
+              title: 'Department Lecture Notes',
+              subtitle: '$shortDept study notes & summaries',
+              actionLabel: 'See all',
+              onAction: () => onSelectCategory('Lecture Notes'),
+            ),
+            const SizedBox(height: 8),
+            ...lectureNoteDocs
+                .take(2)
+                .map(
+                  (doc) => ResourceCard(
+                    document: doc,
+                    isSaved: savedIds.contains(doc.id),
+                    isLiked: likedIds.contains(doc.id),
+                    isDownloaded: downloadedIds.contains(doc.id),
+                    onTap: () => onOpenDocument(doc),
+                    onToggleSave: () => onToggleSave(doc),
+                    onToggleLike: () => onToggleLike(doc),
+                  ),
+                ),
+          ],
+          if (!isAdmin && assignmentDocs.isNotEmpty) ...[
+            const SizedBox(height: 20),
+            SectionHeader(
+              title: 'Department Assignments',
+              subtitle: '$shortDept labs & problem sets',
+              actionLabel: 'See all',
+              onAction: () => onSelectCategory('Assignments'),
+            ),
+            const SizedBox(height: 8),
+            ...assignmentDocs
+                .take(2)
+                .map(
+                  (doc) => ResourceCard(
+                    document: doc,
+                    isSaved: savedIds.contains(doc.id),
+                    isLiked: likedIds.contains(doc.id),
+                    isDownloaded: downloadedIds.contains(doc.id),
+                    onTap: () => onOpenDocument(doc),
+                    onToggleSave: () => onToggleSave(doc),
+                    onToggleLike: () => onToggleLike(doc),
+                  ),
+                ),
+          ],
           const SizedBox(height: 20),
           SectionHeader(
-            title: 'Recently Uploaded',
-            subtitle: 'Latest additions to StudyShare',
+            title: isAdmin
+                ? 'Recently Approved'
+                : 'Recent $shortDept Materials',
+            subtitle: isAdmin
+                ? 'Latest published university resources'
+                : 'Newest resources in ${user.department}',
             actionLabel: 'See all',
             onAction: () => onOpenExploreSorted('Newest'),
           ),
@@ -265,8 +309,9 @@ class HomeDashboardView extends StatelessWidget {
           if (recentDocs.isEmpty)
             EmptyStateCard(
               icon: Icons.library_books_outlined,
-              title: 'No approved resources yet',
-              message: 'Share lecture notes, slides, or past exam papers to build the academic library.',
+              title: 'No approved $shortDept resources yet',
+              message:
+                  'Upload lecture notes, exams, or assignments for ${user.department} to start sharing.',
               actionLabel: canUpload(user) ? 'Upload Resource' : null,
               onAction: canUpload(user) ? onOpenUpload : null,
             )
@@ -287,24 +332,6 @@ class HomeDashboardView extends StatelessWidget {
         ],
       ),
     );
-  }
-
-  List<StudyDocument> _buildRecommended(List<StudyDocument> approved) {
-    final scored = [...approved];
-    scored.sort((a, b) {
-      final scoreA =
-          (a.department == user.department ? 1000 : 0) +
-          (a.year == user.year ? 400 : 0) +
-          a.likeCount +
-          (a.downloadCount ~/ 5);
-      final scoreB =
-          (b.department == user.department ? 1000 : 0) +
-          (b.year == user.year ? 400 : 0) +
-          b.likeCount +
-          (b.downloadCount ~/ 5);
-      return scoreB.compareTo(scoreA);
-    });
-    return scored;
   }
 }
 
@@ -430,18 +457,7 @@ class _WelcomeHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
     final firstName = user.name.trim().split(RegExp(r'\s+')).first;
-    final hour = DateTime.now().hour;
-    final greeting = hour < 12
-        ? 'Good morning'
-        : hour < 17
-        ? 'Good afternoon'
-        : 'Good evening';
-
-    final roleBadge =
-        '${user.role.name[0].toUpperCase()}${user.role.name.substring(1)}';
-    final contextLabel = user.role == UserRole.student
-        ? '$roleBadge • ${user.department} • ${user.year}'
-        : '$roleBadge • ${user.department}';
+    final isAdmin = user.role == UserRole.admin;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -449,29 +465,37 @@ class _WelcomeHeader extends StatelessWidget {
         Wrap(
           spacing: 6,
           runSpacing: 4,
-          children: [InfoBadge(text: contextLabel)],
+          children: [
+            InfoBadge(
+              icon: isAdmin
+                  ? Icons.admin_panel_settings_outlined
+                  : Icons.account_balance_outlined,
+              text: isAdmin
+                  ? 'Administrator • ${user.university}'
+                  : user.university,
+            ),
+          ],
         ),
         const SizedBox(height: 6),
         Text(
-          '$greeting, $firstName',
+          isAdmin ? 'Moderation Dashboard' : '${user.department} Department',
           style: AppTypography.style(
-            fontSize: 21,
+            fontSize: 20,
             fontWeight: FontWeight.w800,
-            height: 1.18,
+            height: 1.2,
             letterSpacing: -0.4,
             color: palette.ink,
           ),
         ),
         const SizedBox(height: 3),
         Text(
-          user.role == UserRole.admin
-              ? 'Moderate submissions and keep university resources verified.'
-              : user.role == UserRole.lecturer
-              ? 'Share lecture slides and discover course materials.'
-              : 'Discover notes, past papers, and study guides for your courses.',
+          isAdmin
+              ? 'Welcome, $firstName — review submissions and manage departments.'
+              : 'Welcome, $firstName • ${user.year} • ${user.semester}',
           style: AppTypography.style(
             fontSize: 13,
-            height: 1.38,
+            fontWeight: FontWeight.w500,
+            height: 1.35,
             color: palette.slate,
           ),
         ),
@@ -481,8 +505,9 @@ class _WelcomeHeader extends StatelessWidget {
 }
 
 class _SearchTriggerBar extends StatelessWidget {
-  const _SearchTriggerBar({required this.onTap});
+  const _SearchTriggerBar({required this.hint, required this.onTap});
 
+  final String hint;
   final VoidCallback onTap;
 
   @override
@@ -506,7 +531,7 @@ class _SearchTriggerBar extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'Search notes, exams, courses…',
+                  hint,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppTypography.style(
@@ -542,49 +567,31 @@ class _QuickActionBanner extends StatelessWidget {
     required this.pendingCount,
     required this.onUpload,
     required this.onModeration,
-    required this.onExplore,
   });
 
   final DemoUser user;
   final int pendingCount;
   final VoidCallback onUpload;
   final VoidCallback onModeration;
-  final VoidCallback onExplore;
 
   @override
   Widget build(BuildContext context) {
-    final canContribute = canUpload(user);
     final isAdmin = user.role == UserRole.admin;
+    final shortDept = AcademicCatalog.shortDepartmentName(user.department);
 
-    final title = canContribute
-        ? (user.role == UserRole.lecturer
-              ? 'Share Teaching Materials'
-              : 'Share Your Study Material')
-        : isAdmin
+    final title = isAdmin
         ? 'Moderation Queue'
-        : 'Academic Resource Library';
-    final subtitle = canContribute
-        ? 'Upload notes, slides, or past exams for your department.'
-        : isAdmin
+        : 'Share to $shortDept Department';
+    final subtitle = isAdmin
         ? (pendingCount > 0
-              ? '$pendingCount submissions awaiting review.'
-              : 'All submissions are up to date.')
-        : 'Browse verified academic materials.';
-    final buttonLabel = canContribute
-        ? 'Upload'
-        : isAdmin
-        ? 'Review'
-        : 'Browse';
-    final icon = canContribute
-        ? Icons.cloud_upload_rounded
-        : isAdmin
+              ? '$pendingCount student submissions awaiting review.'
+              : 'All student submissions are up to date.')
+        : 'Upload notes, exams, or slides for your classmates.';
+    final buttonLabel = isAdmin ? 'Review' : 'Upload';
+    final icon = isAdmin
         ? Icons.verified_user_rounded
-        : Icons.auto_stories_rounded;
-    final action = canContribute
-        ? onUpload
-        : isAdmin
-        ? onModeration
-        : onExplore;
+        : Icons.cloud_upload_rounded;
+    final action = isAdmin ? onModeration : onUpload;
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -662,11 +669,13 @@ class _StatsStrip extends StatelessWidget {
     required this.myUploadsCount,
     required this.savedCount,
     required this.pendingCount,
-    required this.totalDownloads,
+    required this.departmentCount,
+    required this.shortDept,
     required this.onExplore,
     required this.onMyUploads,
     required this.onSaved,
     required this.onModeration,
+    required this.onManageDepartments,
   });
 
   final DemoUser user;
@@ -674,11 +683,13 @@ class _StatsStrip extends StatelessWidget {
   final int myUploadsCount;
   final int savedCount;
   final int pendingCount;
-  final int totalDownloads;
+  final int departmentCount;
+  final String shortDept;
   final VoidCallback onExplore;
   final VoidCallback onMyUploads;
   final VoidCallback onSaved;
   final VoidCallback onModeration;
+  final VoidCallback onManageDepartments;
 
   @override
   Widget build(BuildContext context) {
@@ -702,10 +713,11 @@ class _StatsStrip extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           StatSummaryTile(
-            icon: Icons.download_rounded,
-            value: '$totalDownloads',
-            label: 'Downloads',
+            icon: Icons.account_balance_rounded,
+            value: '$departmentCount',
+            label: 'Depts',
             accent: AppColors.primary,
+            onTap: onManageDepartments,
           ),
         ],
       );
@@ -716,7 +728,7 @@ class _StatsStrip extends StatelessWidget {
         StatSummaryTile(
           icon: Icons.library_books_rounded,
           value: '$approvedCount',
-          label: 'Library',
+          label: '$shortDept Library',
           accent: AppColors.primary,
           onTap: onExplore,
         ),
