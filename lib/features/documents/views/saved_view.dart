@@ -45,10 +45,7 @@ class _SavedResourcesViewState extends State<SavedResourcesView> {
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
     final accessible = widget.documents.where(
-      (doc) =>
-          doc.status == ReviewStatus.approved ||
-          doc.ownerId == widget.user.id ||
-          widget.user.role == UserRole.admin,
+      (doc) => canAccess(widget.user, doc),
     );
 
     final bookmarked = accessible
