@@ -1,10 +1,11 @@
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/constants/academic_catalog.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/auth_widgets.dart';
+import '../../documents/document_demo.dart';
 import '../application/auth_controller.dart';
 
 class SignupScreen extends StatefulWidget {
@@ -18,36 +19,47 @@ class _SignupScreenState extends State<SignupScreen> {
   final _name = TextEditingController();
   final _email = TextEditingController();
   final _password = TextEditingController();
+  final _confirmPassword = TextEditingController();
+
+  String? _university = AcademicCatalog.defaultUniversity;
   String? _department;
   String? _year;
+  String? _semester;
+  List<String> _departments = AcademicCatalog.defaultDepartments;
+
   bool _terms = false;
   bool _showDropdownErrors = false;
   bool _showPassword = false;
+  bool _showConfirmPassword = false;
 
-  static const _departments = [
-    'Computer Science',
-    'Engineering',
-    'Business',
-    'Medicine',
-    'Law',
-    'Arts & Humanities',
-    'Natural Sciences',
-    'Other',
-  ];
-  static const _years = [
-    '1st Year',
-    '2nd Year',
-    '3rd Year',
-    '4th Year',
-    '5th Year',
-    'Graduate',
-  ];
+  @override
+  void initState() {
+    super.initState();
+    _loadDepartments();
+  }
+
+  Future<void> _loadDepartments() async {
+    try {
+      final list = await DocumentDemo.instance.departments();
+      if (mounted && list.isNotEmpty) {
+        setState(() {
+          _departments = list;
+          if (_department != null && !_departments.contains(_department)) {
+            _department = null;
+          }
+        });
+      }
+    } catch (_) {
+      // Fall back to default departments if storage is unavailable.
+    }
+  }
 
   @override
   void dispose() {
     _name.dispose();
     _email.dispose();
     _password.dispose();
+    _confirmPassword.dispose();
     super.dispose();
   }
 
@@ -58,23 +70,23 @@ class _SignupScreenState extends State<SignupScreen> {
         child: LayoutBuilder(
           builder: (context, constraints) {
             final compact =
-                constraints.maxHeight < 740 ||
+                constraints.maxHeight < 760 ||
                 MediaQuery.sizeOf(context).width < 360;
-            final tiny = constraints.maxHeight < 650;
             final horizontalPadding = MediaQuery.sizeOf(context).width < 360
                 ? 14.0
                 : 18.0;
-            final gap = compact ? 5.0 : AppSpace.fieldGap;
+            final gap = compact ? 6.0 : AppSpace.fieldGap;
+
             return SingleChildScrollView(
               padding: EdgeInsets.fromLTRB(
                 horizontalPadding,
-                2,
+                4,
                 horizontalPadding,
-                12,
+                16,
               ),
               child: Center(
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 430),
+                  constraints: const BoxConstraints(maxWidth: 440),
                   child: Form(
                     key: _formKey,
                     child: Column(
@@ -82,10 +94,10 @@ class _SignupScreenState extends State<SignupScreen> {
                         Align(
                           alignment: Alignment.centerLeft,
                           child: SizedBox(
-                            width: 44,
-                            height: 44,
+                            width: 42,
+                            height: 42,
                             child: Material(
-                              color: const Color(0xFFE8E0FF),
+                              color: AppColors.primarySoft,
                               shape: const CircleBorder(),
                               child: IconButton(
                                 onPressed: () => context.go('/login'),
@@ -93,35 +105,29 @@ class _SignupScreenState extends State<SignupScreen> {
                                 icon: const Icon(
                                   Icons.chevron_left_rounded,
                                   color: AppColors.navy,
-                                  size: 28,
+                                  size: 26,
                                 ),
                               ),
                             ),
                           ),
                         ),
-                        const AuthHeader(compact: true, prominent: true),
-                        SizedBox(height: compact ? 2 : 6),
+                        const AuthHeader(compact: true),
+                        SizedBox(height: compact ? 4 : 8),
                         Text(
-                          'Join StudyShare',
+                          'Student Registration',
                           style: Theme.of(context).textTheme.titleLarge,
                           textAlign: TextAlign.center,
                         ),
-                        const SizedBox(height: 2),
-                        const Text(
-                          'Connect, learn, and share knowledge.',
+                        const SizedBox(height: 3),
+                        Text(
+                          'Create your student account to access your department library.',
                           textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 12, color: AppColors.navy),
-                        ),
-                        SizedBox(height: tiny ? 1 : (compact ? 3 : 6)),
-                        SizedBox(
-                          height: tiny ? 48 : (compact ? 58 : 70),
-                          width: double.infinity,
-                          child: SvgPicture.asset(
-                            'assets/images/login_illustration.svg',
-                            fit: BoxFit.contain,
+                          style: AppTypography.style(
+                            fontSize: 12.5,
+                            color: AppColors.slate,
                           ),
                         ),
-                        SizedBox(height: tiny ? 2 : 5),
+                        SizedBox(height: compact ? 8 : 12),
                         AppTextField(
                           controller: _name,
                           label: 'Full Name',
@@ -133,13 +139,14 @@ class _SignupScreenState extends State<SignupScreen> {
                           compact: true,
                         ),
                         SizedBox(height: gap),
-                        AppTextField(
-                          controller: _email,
-                          label: 'Email Address',
-                          icon: Icons.mail_rounded,
-                          keyboardType: TextInputType.emailAddress,
-                          textInputAction: TextInputAction.next,
-                          validator: _emailValidator,
+                        AppDropdownField(
+                          value: _university,
+                          label: 'University',
+                          icon: Icons.location_city_rounded,
+                          options: AcademicCatalog.universities,
+                          showError: _showDropdownErrors,
+                          onChanged: (value) =>
+                              setState(() => _university = value),
                           compact: true,
                         ),
                         SizedBox(height: gap),
@@ -154,13 +161,55 @@ class _SignupScreenState extends State<SignupScreen> {
                           compact: true,
                         ),
                         SizedBox(height: gap),
-                        AppDropdownField(
-                          value: _year,
-                          label: 'Academic Year',
-                          icon: Icons.school_rounded,
-                          options: _years,
-                          showError: _showDropdownErrors,
-                          onChanged: (value) => setState(() => _year = value),
+                        LayoutBuilder(
+                          builder: (context, fieldConstraints) {
+                            final yearField = AppDropdownField(
+                              value: _year,
+                              label: 'Academic Year',
+                              icon: Icons.school_rounded,
+                              options: AcademicCatalog.academicYears,
+                              showError: _showDropdownErrors,
+                              onChanged: (value) =>
+                                  setState(() => _year = value),
+                              compact: true,
+                            );
+                            final semField = AppDropdownField(
+                              value: _semester,
+                              label: 'Semester',
+                              icon: Icons.calendar_view_week_rounded,
+                              options: AcademicCatalog.semesters,
+                              showError: _showDropdownErrors,
+                              onChanged: (value) =>
+                                  setState(() => _semester = value),
+                              compact: true,
+                            );
+                            if (fieldConstraints.maxWidth < 330) {
+                              return Column(
+                                children: [
+                                  yearField,
+                                  SizedBox(height: gap),
+                                  semField,
+                                ],
+                              );
+                            }
+                            return Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(child: yearField),
+                                const SizedBox(width: 8),
+                                Expanded(child: semField),
+                              ],
+                            );
+                          },
+                        ),
+                        SizedBox(height: gap),
+                        AppTextField(
+                          controller: _email,
+                          label: 'Email Address',
+                          icon: Icons.mail_rounded,
+                          keyboardType: TextInputType.emailAddress,
+                          textInputAction: TextInputAction.next,
+                          validator: _emailValidator,
                           compact: true,
                         ),
                         SizedBox(height: gap),
@@ -177,12 +226,25 @@ class _SignupScreenState extends State<SignupScreen> {
                           compact: true,
                         ),
                         SizedBox(height: gap),
-                        const SizedBox(height: 1),
+                        AppTextField(
+                          controller: _confirmPassword,
+                          label: 'Confirm Password',
+                          icon: Icons.lock_outline_rounded,
+                          password: true,
+                          visible: _showConfirmPassword,
+                          onToggle: () => setState(
+                            () => _showConfirmPassword = !_showConfirmPassword,
+                          ),
+                          textInputAction: TextInputAction.done,
+                          validator: _confirmPasswordValidator,
+                          compact: true,
+                        ),
+                        SizedBox(height: gap),
                         Row(
                           children: [
                             Checkbox(
                               value: _terms,
-                              activeColor: AppColors.purple,
+                              activeColor: AppColors.primary,
                               visualDensity: VisualDensity.compact,
                               onChanged: (value) =>
                                   setState(() => _terms = value ?? false),
@@ -205,7 +267,7 @@ class _SignupScreenState extends State<SignupScreen> {
                                     child: const Text(
                                       'Terms and Conditions',
                                       style: TextStyle(
-                                        color: AppColors.purple,
+                                        color: AppColors.primary,
                                         fontWeight: FontWeight.w600,
                                         fontSize: 12,
                                       ),
@@ -216,26 +278,23 @@ class _SignupScreenState extends State<SignupScreen> {
                             ),
                           ],
                         ),
+                        const SizedBox(height: 4),
                         Consumer<AuthController>(
-                          builder: (context, auth, _) => Center(
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 360),
-                              child: PrimaryButton(
-                                label: 'Create Account',
-                                icon: Icons.person_add_alt_1_rounded,
-                                enabled: _terms,
-                                loading: auth.isLoading,
-                                compact: true,
-                                onPressed: _terms
-                                    ? () => _submit(context, auth)
-                                    : null,
-                              ),
-                            ),
+                          builder: (context, auth, _) => PrimaryButton(
+                            label: 'Create Student Account',
+                            icon: Icons.person_add_alt_1_rounded,
+                            enabled: _terms,
+                            loading: auth.isLoading,
+                            compact: true,
+                            onPressed: _terms
+                                ? () => _submit(context, auth)
+                                : null,
                           ),
                         ),
-                        const SizedBox(height: 7),
+                        const SizedBox(height: 6),
                         Wrap(
                           alignment: WrapAlignment.center,
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             const Text(
                               'Already have an account? ',
@@ -247,16 +306,15 @@ class _SignupScreenState extends State<SignupScreen> {
                             TextButton(
                               onPressed: () => context.go('/login'),
                               style: TextButton.styleFrom(
-                                minimumSize: const Size(48, 44),
+                                minimumSize: const Size(48, 40),
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 6,
                                 ),
-                                tapTargetSize: MaterialTapTargetSize.padded,
                               ),
                               child: const Text(
                                 'Back to Sign In',
                                 style: TextStyle(
-                                  color: AppColors.purple,
+                                  color: AppColors.primary,
                                   fontWeight: FontWeight.w600,
                                   fontSize: 12,
                                 ),
@@ -264,7 +322,6 @@ class _SignupScreenState extends State<SignupScreen> {
                             ),
                           ],
                         ),
-                        SizedBox(height: tiny ? 8 : 14),
                       ],
                     ),
                   ),
@@ -280,22 +337,26 @@ class _SignupScreenState extends State<SignupScreen> {
   Future<void> _submit(BuildContext context, AuthController auth) async {
     setState(() => _showDropdownErrors = true);
     if (!_formKey.currentState!.validate() ||
+        _university == null ||
         _department == null ||
-        _year == null) {
+        _year == null ||
+        _semester == null) {
       return;
     }
     try {
       await auth.signUp(
         name: _name.text.trim(),
         email: _email.text.trim(),
+        university: _university!,
         department: _department!,
         year: _year!,
+        semester: _semester!,
         password: _password.text,
       );
       if (context.mounted) {
         _message(
           context,
-          'Account created with STUDENT access. Please sign in.',
+          'Student account created for $_department. Please sign in.',
         );
         context.go('/login');
       }
@@ -323,6 +384,12 @@ class _SignupScreenState extends State<SignupScreen> {
         !RegExp(r'\d').hasMatch(value)) {
       return 'Use 8+ characters with a capital letter and number';
     }
+    return null;
+  }
+
+  String? _confirmPasswordValidator(String? value) {
+    if (value == null || value.isEmpty) return 'Confirm your password';
+    if (value != _password.text) return 'Passwords do not match';
     return null;
   }
 }
