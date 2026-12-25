@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import '../../core/constants/academic_catalog.dart';
 import '../auth/data/auth_repository.dart';
 
 enum ReviewStatus { pending, approved, rejected }
@@ -15,6 +16,7 @@ class StudyDocument {
     required this.title,
     required this.description,
     required this.course,
+    required this.university,
     required this.department,
     required this.year,
     required this.category,
@@ -23,6 +25,7 @@ class StudyDocument {
     required this.ownerId,
     required this.ownerName,
     required this.uploadedAt,
+    this.semester = 'Semester 1',
     this.status = ReviewStatus.approved,
     this.reason = '',
     this.downloadCount = 0,
@@ -36,8 +39,10 @@ class StudyDocument {
   final String title;
   final String description;
   final String course;
+  final String university;
   final String department;
   final String year;
+  final String semester;
   final String category;
   final String fileName;
   final int fileSize;
@@ -106,11 +111,12 @@ class StudyDocument {
       ..writeln('StudyShare Academic Resource Summary')
       ..writeln('====================================')
       ..writeln('Title: $title')
-      ..writeln('Course: $course')
+      ..writeln('University: $university')
       ..writeln('Department: $department')
-      ..writeln('Academic Year: $year')
+      ..writeln('Course: $course')
+      ..writeln('Academic Year: $year ($semester)')
       ..writeln('Category: $category')
-      ..writeln('Contributor: $ownerName')
+      ..writeln('Uploaded by: $ownerName ($ownerId)')
       ..writeln('Original File: $fileName (${formatFileSize(fileSize)})')
       ..writeln('Uploaded: ${formatShortDate(uploadedAt)}')
       ..writeln('')
@@ -136,8 +142,10 @@ class StudyDocument {
     String? title,
     String? description,
     String? course,
+    String? university,
     String? department,
     String? year,
+    String? semester,
     String? category,
     String? fileName,
     int? fileSize,
@@ -153,8 +161,10 @@ class StudyDocument {
     title: title ?? this.title,
     description: description ?? this.description,
     course: course ?? this.course,
+    university: university ?? this.university,
     department: department ?? this.department,
     year: year ?? this.year,
+    semester: semester ?? this.semester,
     category: category ?? this.category,
     fileName: fileName ?? this.fileName,
     fileSize: fileSize ?? this.fileSize,
@@ -178,8 +188,10 @@ class StudyDocument {
     'title': title,
     'description': description,
     'course': course,
+    'university': university,
     'department': department,
     'year': year,
+    'semester': semester,
     'category': category,
     'fileName': fileName,
     'fileSize': fileSize,
@@ -200,8 +212,11 @@ class StudyDocument {
     title: j['title'] as String,
     description: (j['description'] as String?) ?? '',
     course: j['course'] as String,
+    university:
+        (j['university'] as String?) ?? AcademicCatalog.defaultUniversity,
     department: j['department'] as String,
     year: j['year'] as String,
+    semester: (j['semester'] as String?) ?? 'Semester 1',
     category: j['category'] as String,
     fileName: j['fileName'] as String,
     fileSize: (j['fileSize'] as num).toInt(),
@@ -226,13 +241,15 @@ class DocumentDemo {
   final Map<String, String> _memoryFallback = {};
 
   static const int maxPersistedBytes = 2 * 1024 * 1024;
-  static const _key = 'studyshare.demo.documents';
-  static const _readNotificationsKey = 'studyshare.demo.read_notifications';
-  static const _savedPrefix = 'studyshare.demo.saved.';
-  static const _likedPrefix = 'studyshare.demo.liked.';
-  static const _downloadedPrefix = 'studyshare.demo.downloaded.';
+  static const _key = 'studyshare.demo.documents.v2';
+  static const _departmentsKey = 'studyshare.demo.departments.v2';
+  static const _readNotificationsKey = 'studyshare.demo.read_notifications.v2';
+  static const _savedPrefix = 'studyshare.demo.saved.v2.';
+  static const _likedPrefix = 'studyshare.demo.liked.v2.';
+  static const _downloadedPrefix = 'studyshare.demo.downloaded.v2.';
 
   List<StudyDocument>? _cache;
+  List<String>? _departmentsCache;
 
   Future<String?> _readKey(String key) async {
     try {
@@ -255,6 +272,60 @@ class DocumentDemo {
     }
   }
 
+  Future<List<String>> departments() async {
+    if (_departmentsCache != null) {
+      return List<String>.unmodifiable(_departmentsCache!);
+    }
+    final raw = await _readKey(_departmentsKey);
+    if (raw != null && raw.isNotEmpty) {
+      _departmentsCache = (jsonDecode(raw) as List).cast<String>();
+    } else {
+      _departmentsCache = List<String>.from(AcademicCatalog.defaultDepartments);
+      await _saveDepartments();
+    }
+    return List<String>.unmodifiable(_departmentsCache!);
+  }
+
+  Future<void> _saveDepartments() async {
+    await _writeKey(_departmentsKey, jsonEncode(_departmentsCache ?? []));
+  }
+
+  Future<void> addDepartment(DemoUser actor, String name) async {
+    if (!canReview(actor)) {
+      throw Exception('Only administrators can manage departments');
+    }
+    final clean = name.trim();
+    if (clean.length < 2) {
+      throw Exception('Enter a valid department name');
+    }
+    await departments();
+    if (_departmentsCache!.any((d) => d.toLowerCase() == clean.toLowerCase())) {
+      throw Exception('Department already exists');
+    }
+    _departmentsCache!.add(clean);
+    await _saveDepartments();
+  }
+
+  Future<void> removeDepartment(DemoUser actor, String name) async {
+    if (!canReview(actor)) {
+      throw Exception('Only administrators can manage departments');
+    }
+    await departments();
+    await all();
+    final hasDocs = _cache!.any(
+      (d) => d.department.toLowerCase() == name.toLowerCase(),
+    );
+    if (hasDocs) {
+      throw Exception(
+        'Cannot remove $name while resources are assigned to it.',
+      );
+    }
+    _departmentsCache!.removeWhere(
+      (d) => d.toLowerCase() == name.toLowerCase(),
+    );
+    await _saveDepartments();
+  }
+
   Future<List<StudyDocument>> all() async {
     if (_cache != null) return List<StudyDocument>.unmodifiable(_cache!);
     final raw = await _readKey(_key);
@@ -269,6 +340,78 @@ class DocumentDemo {
     return List<StudyDocument>.unmodifiable(_cache!);
   }
 
+  /// Strict data-layer visibility query:
+  /// - Administrators see all documents across departments.
+  /// - Students see ONLY documents from their own university & department,
+  ///   and only approved materials or their own pending/rejected uploads.
+  Future<List<StudyDocument>> visibleTo(DemoUser actor) async {
+    final docs = await all();
+    return docs.where((doc) => canAccess(actor, doc)).toList();
+  }
+
+  /// Direct document lookup enforcing university, department, and status access.
+  Future<StudyDocument> getById(DemoUser actor, String docId) async {
+    final docs = await all();
+    final index = docs.indexWhere((d) => d.id == docId);
+    if (index < 0) {
+      throw Exception('Document not found');
+    }
+    final doc = docs[index];
+    if (!canAccess(actor, doc)) {
+      throw Exception(
+        'Access denied: you can only access materials in ${actor.department}.',
+      );
+    }
+    return doc;
+  }
+
+  /// Department-restricted search executed at the data layer.
+  Future<List<StudyDocument>> search(
+    DemoUser actor, {
+    String query = '',
+    String category = 'All',
+    String fileType = 'All',
+    String? department,
+    String? year,
+  }) async {
+    final allowed = await visibleTo(actor);
+    final q = query.trim().toLowerCase();
+    return allowed.where((doc) {
+      // Students cannot query another department even if passed explicitly.
+      if (actor.role != UserRole.admin &&
+          department != null &&
+          department != actor.department) {
+        return false;
+      }
+      final matchesDept = department == null || doc.department == department;
+      final matchesYear = year == null || doc.year == year;
+      final matchesQuery =
+          q.isEmpty ||
+          '${doc.title} ${doc.course} ${doc.description} ${doc.ownerName} ${doc.fileName} ${doc.category}'
+              .toLowerCase()
+              .contains(q);
+      final matchesCategory =
+          category == 'All' ||
+          doc.category.toLowerCase() == category.toLowerCase() ||
+          doc.category.toLowerCase().contains(category.toLowerCase()) ||
+          (category.toLowerCase() == 'lecture notes' &&
+              doc.category.toLowerCase().contains('note'));
+      final ext = doc.fileExtension.toLowerCase();
+      final matchesType = switch (fileType) {
+        'PDF' => ext == 'pdf',
+        'PPT' => ext == 'ppt' || ext == 'pptx',
+        'DOC' => ext == 'doc' || ext == 'docx',
+        'TXT' => ext == 'txt',
+        _ => true,
+      };
+      return matchesDept &&
+          matchesYear &&
+          matchesQuery &&
+          matchesCategory &&
+          matchesType;
+    }).toList();
+  }
+
   Future<void> _save() async {
     await _writeKey(
       _key,
@@ -276,229 +419,364 @@ class DocumentDemo {
     );
   }
 
+  static String _b64Text(String content) => base64Encode(utf8.encode(content));
+
   List<StudyDocument> _samples() {
     final now = DateTime.now();
+    const uni = AcademicCatalog.defaultUniversity;
+
     return [
+      // ==================== COMPUTER SCIENCE ====================
       StudyDocument(
-        id: 'sample-0',
+        id: 'cs-doc-1',
         title: 'Data Structures & Algorithms — Complete Lecture Notes',
-        description: 'Comprehensive lecture notes covering arrays, linked lists, trees, graphs, sorting, and asymptotic complexity with worked examples.',
+        description: 'Core CS lecture notes covering arrays, linked lists, trees, graphs, sorting, and Big-O complexity with worked proofs.',
         course: 'CS201 Data Structures',
+        university: uni,
         department: 'Computer Science',
         year: '2nd Year',
+        semester: 'Semester 1',
         category: 'Lecture Notes',
-        fileName: 'DSA_Complete_Lecture_Notes.pdf',
-        fileSize: 1840000,
-        ownerId: 'lecturer-1',
-        ownerName: 'David Lecturer',
+        fileName: 'CS201_DSA_Lecture_Notes.txt',
+        fileSize: 18400,
+        ownerId: 'CS-2026-001',
+        ownerName: 'Amina Hassan',
         uploadedAt: now.subtract(const Duration(hours: 6)),
         status: ReviewStatus.approved,
         downloadCount: 342,
         likeCount: 94,
-        previewSnippet:
-            'Module 1: Asymptotic Analysis & Big-O Notation\n'
-            'Module 2: Recursion & Divide-and-Conquer\n'
-            'Module 3: Stacks, Queues, and Linked Lists\n'
-            'Module 4: Binary Search Trees, AVL Balancing & Heaps\n'
-            'Module 5: Graph Traversal (BFS, DFS, Dijkstra)',
+        fileContentBase64: _b64Text(
+          'CS201 Data Structures & Algorithms - Complete Lecture Notes\n'
+          'University: Addis Ababa University | Department: Computer Science\n\n'
+          'Module 1: Asymptotic Analysis & Big-O Notation\n'
+          '- Best, average, and worst-case time complexity.\n'
+          '- Recurrence relations and the Master Theorem.\n\n'
+          'Module 2: Linear Data Structures\n'
+          '- Dynamic arrays, singly/doubly linked lists, stacks, and queues.\n\n'
+          'Module 3: Trees & Priority Queues\n'
+          '- Binary Search Trees, AVL balancing rotations, and binary heaps.\n\n'
+          'Module 4: Graphs\n'
+          '- BFS, DFS, Topological Sort, Dijkstra, and Kruskal MST.',
+        ),
       ),
       StudyDocument(
-        id: 'sample-1',
-        title: 'Database Normalization & Indexing Slides',
-        description: 'Visual slide deck explaining ER modeling, 1NF to BCNF normalization steps, B+ tree indexing, and SQL query optimization.',
-        course: 'CS204 Database Systems',
+        id: 'cs-doc-2',
+        title: 'Algorithms & Complexity Final Exam Paper (2025)',
+        description: 'Previous Computer Science final examination paper covering dynamic programming, greedy algorithms, and NP-completeness.',
+        course: 'CS301 Algorithm Analysis',
+        university: uni,
         department: 'Computer Science',
-        year: '2nd Year',
-        category: 'Slides',
-        fileName: 'Database_Normalization_Indexing.pptx',
-        fileSize: 2450000,
-        ownerId: 'lecturer-1',
-        ownerName: 'David Lecturer',
-        uploadedAt: now.subtract(const Duration(days: 1)),
-        status: ReviewStatus.approved,
-        downloadCount: 289,
-        likeCount: 78,
-        previewSnippet:
-            'Slide 1-8: Relational Algebra & Functional Dependencies\n'
-            'Slide 9-18: First, Second, Third & Boyce-Codd Normal Forms\n'
-            'Slide 19-26: Clustered vs Non-Clustered Indexes\n'
-            'Slide 27-34: Execution Plans & Query Tuning',
-      ),
-      StudyDocument(
-        id: 'sample-2',
-        title: 'Algorithms & Complexity Final Exam Paper (2024/2025)',
-        description: 'Official previous examination paper with five structured questions on dynamic programming, greedy algorithms, and NP-completeness.',
-        course: 'CS201 Data Structures',
-        department: 'Computer Science',
-        year: '2024/2025',
+        year: '3rd Year',
+        semester: 'Semester 2',
         category: 'Exams',
-        fileName: 'CS201_Final_Exam_2024_2025.pdf',
+        fileName: 'CS301_Final_Exam_2025.pdf',
         fileSize: 780000,
-        ownerId: 'lecturer-1',
-        ownerName: 'David Lecturer',
-        uploadedAt: now.subtract(const Duration(days: 2)),
+        ownerId: 'CS-2026-001',
+        ownerName: 'Amina Hassan',
+        uploadedAt: now.subtract(const Duration(days: 1)),
         status: ReviewStatus.approved,
         downloadCount: 518,
         likeCount: 162,
         previewSnippet:
-            'Section A: Short-Answer Analysis (20 Marks)\n'
-            'Section B: Dynamic Programming & Memoization (30 Marks)\n'
-            'Section C: Shortest Path & Minimum Spanning Tree Proofs (50 Marks)',
+            'Section A: Complexity Classes P, NP & NP-Complete (25 Marks)\n'
+            'Section B: Dynamic Programming — Knapsack & LCS (35 Marks)\n'
+            'Section C: Greedy Proofs & Shortest Paths (40 Marks)',
       ),
       StudyDocument(
-        id: 'sample-3',
-        title: 'Object-Oriented Programming Lab Practicals & Exercises',
-        description: 'Weekly hands-on programming exercises covering inheritance, polymorphism, interfaces, design patterns, and unit testing.',
-        course: 'CS108 OOP Lab',
-        department: 'Computer Science',
-        year: '1st Year',
-        category: 'Assignments',
-        fileName: 'OOP_Lab_Practicals_Workbook.docx',
-        fileSize: 640000,
-        ownerId: 'lecturer-1',
-        ownerName: 'David Lecturer',
-        uploadedAt: now.subtract(const Duration(days: 3)),
-        status: ReviewStatus.approved,
-        downloadCount: 196,
-        likeCount: 51,
-        previewSnippet:
-            'Lab 1: Classes, Encapsulation & Constructors\n'
-            'Lab 2: Abstract Classes vs Interfaces\n'
-            'Lab 3: Exception Handling & File Streams\n'
-            'Lab 4: Factory & Strategy Design Patterns',
-      ),
-      StudyDocument(
-        id: 'sample-4',
-        title: 'Computer Networks — TCP/IP, Routing & Subnetting Slides',
-        description: 'Lecture slides detailing the OSI & TCP/IP models, CIDR subnetting walkthroughs, DNS, HTTP/3, and congestion control.',
-        course: 'ENG302 Computer Networks',
-        department: 'Engineering',
-        year: '3rd Year',
-        category: 'Slides',
-        fileName: 'Computer_Networks_TCPIP_Routing.pptx',
-        fileSize: 3120000,
-        ownerId: 'lecturer-1',
-        ownerName: 'David Lecturer',
-        uploadedAt: now.subtract(const Duration(days: 4)),
-        status: ReviewStatus.approved,
-        downloadCount: 231,
-        likeCount: 64,
-        previewSnippet:
-            'Unit 1: Physical & Data Link Framing\n'
-            'Unit 2: IPv4/IPv6 Addressing & CIDR Subnetting\n'
-            'Unit 3: Distance Vector vs Link-State Routing\n'
-            'Unit 4: TCP Flow & Congestion Control',
-      ),
-      StudyDocument(
-        id: 'sample-5',
-        title: 'Engineering Mathematics II — Midterm Past Paper & Solutions',
-        description: 'Solved midterm examination paper covering Laplace transforms, Fourier series, and partial differential equations.',
-        course: 'ENG202 Engineering Math II',
-        department: 'Engineering',
-        year: '2nd Year',
-        category: 'Exams',
-        fileName: 'ENG202_Midterm_Solved_Paper.pdf',
-        fileSize: 920000,
-        ownerId: 'lecturer-1',
-        ownerName: 'David Lecturer',
-        uploadedAt: now.subtract(const Duration(days: 5)),
-        status: ReviewStatus.approved,
-        downloadCount: 412,
-        likeCount: 119,
-        previewSnippet:
-            'Question 1: First-Order & Second-Order ODEs\n'
-            'Question 2: Inverse Laplace Transforms with Step Functions\n'
-            'Question 3: Half-Range Fourier Sine Expansions',
-      ),
-      StudyDocument(
-        id: 'sample-6',
-        title: 'Operating Systems Process Scheduling & Concurrency Guide',
-        description: 'Concise exam revision guide summarizing CPU scheduling algorithms, semaphores, deadlocks, and virtual memory paging.',
+        id: 'cs-doc-3',
+        title: 'Operating Systems Process Scheduling & Deadlocks Slides',
+        description: 'Presentation slides covering CPU scheduling algorithms, mutexes, semaphores, banker algorithm, and virtual memory paging.',
         course: 'CS305 Operating Systems',
+        university: uni,
         department: 'Computer Science',
         year: '3rd Year',
-        category: 'Study Guides',
-        fileName: 'OS_Concurrency_Revision_Guide.pdf',
-        fileSize: 1150000,
-        ownerId: 'lecturer-1',
-        ownerName: 'David Lecturer',
-        uploadedAt: now.subtract(const Duration(days: 6)),
+        semester: 'Semester 1',
+        category: 'Slides',
+        fileName: 'CS305_OS_Scheduling_Slides.pptx',
+        fileSize: 2150000,
+        ownerId: 'CS-2026-001',
+        ownerName: 'Amina Hassan',
+        uploadedAt: now.subtract(const Duration(days: 2)),
         status: ReviewStatus.approved,
         downloadCount: 274,
         likeCount: 83,
         previewSnippet:
-            '1. Process States & Context Switching\n'
-            '2. FCFS, SJF, Round-Robin & MLFQ Scheduling\n'
-            '3. Mutexes, Semaphores & Producer-Consumer\n'
-            '4. Page Replacement: FIFO, LRU & Clock',
+            'Slide 1-10: Process States, PCB & Context Switching\n'
+            'Slide 11-22: FCFS, SJF, Round-Robin & MLFQ Scheduling\n'
+            'Slide 23-32: Synchronization Primitives & Deadlock Avoidance',
       ),
       StudyDocument(
-        id: 'sample-7',
-        title: 'Research Methodology & Academic Citation Handbook',
-        description: 'Reference textbook chapter covering literature reviews, hypothesis design, quantitative vs qualitative methods, and IEEE/APA formatting.',
-        course: 'HUM401 Research Methods',
-        department: 'Arts & Humanities',
+        id: 'cs-doc-4',
+        title: 'Compiler Design — Lexical & Syntax Analysis Assignment',
+        description: 'Fourth-year Computer Science assignment with regular expression tokenization, NFA-to-DFA conversion, and LL(1) parsing tables.',
+        course: 'CS401 Compiler Design',
+        university: uni,
+        department: 'Computer Science',
         year: '4th Year',
-        category: 'Research Papers',
-        fileName: 'Research_Methodology_Handbook.pdf',
-        fileSize: 1580000,
-        ownerId: 'lecturer-1',
-        ownerName: 'David Lecturer',
-        uploadedAt: now.subtract(const Duration(days: 8)),
-        status: ReviewStatus.approved,
-        downloadCount: 165,
-        likeCount: 47,
-        previewSnippet:
-            'Chapter 1: Formulating Research Questions\n'
-            'Chapter 2: Systematic Literature Synthesis\n'
-            'Chapter 3: Sampling & Ethical Approval\n'
-            'Chapter 4: Referencing & Plagiarism Prevention',
-      ),
-      StudyDocument(
-        id: 'sample-8',
-        title: 'Software Engineering Agile & UML Lecture Notes',
-        description: 'Student-friendly summary of SDLC models, Scrum ceremonies, use-case & sequence diagrams, and software testing pyramids.',
-        course: 'CS210 Software Engineering',
-        department: 'Computer Science',
-        year: '2nd Year',
-        category: 'Lecture Notes',
-        fileName: 'Software_Engineering_Agile_UML.pdf',
-        fileSize: 980000,
-        ownerId: 'student-1',
-        ownerName: 'Amina Student',
-        uploadedAt: now.subtract(const Duration(days: 1, hours: 10)),
-        status: ReviewStatus.approved,
-        downloadCount: 147,
-        likeCount: 44,
-        previewSnippet:
-            'Topic 1: Waterfall vs Iterative & Agile Scrum\n'
-            'Topic 2: Writing Measurable User Stories\n'
-            'Topic 3: UML Class, Sequence & State Diagrams',
-      ),
-      StudyDocument(
-        id: 'sample-9',
-        title: 'Discrete Mathematics — Logic & Graph Theory Problem Set',
-        description: 'Practice assignment covering propositional logic proofs, mathematical induction, Eulerian paths, and planar graphs.',
-        course: 'CS105 Discrete Math',
-        department: 'Computer Science',
-        year: '1st Year',
+        semester: 'Semester 1',
         category: 'Assignments',
-        fileName: 'Discrete_Math_Problem_Set_3.txt',
-        fileSize: 42000,
-        ownerId: 'student-1',
-        ownerName: 'Amina Student',
-        uploadedAt: now.subtract(const Duration(hours: 3)),
+        fileName: 'CS401_Assignment_1_Parsing.txt',
+        fileSize: 9200,
+        ownerId: 'CS-2026-001',
+        ownerName: 'Amina Hassan',
+        uploadedAt: now.subtract(const Duration(days: 3)),
+        status: ReviewStatus.approved,
+        downloadCount: 186,
+        likeCount: 49,
+        fileContentBase64: _b64Text(
+          'CS401 Compiler Design - Assignment 1\n'
+          'Department: Computer Science | Fourth Year\n\n'
+          'Task 1: Construct an NFA and minimize its equivalent DFA for identifiers.\n'
+          'Task 2: Remove left recursion from the provided expression grammar.\n'
+          'Task 3: Compute FIRST and FOLLOW sets and build the LL(1) parse table.',
+        ),
+      ),
+      StudyDocument(
+        id: 'cs-doc-5',
+        title: 'Artificial Intelligence & Machine Learning Study Guide',
+        description: 'Concise Computer Science revision guide summarizing A* search, Bayesian networks, decision trees, and gradient descent.',
+        course: 'CS404 Artificial Intelligence',
+        university: uni,
+        department: 'Computer Science',
+        year: '4th Year',
+        semester: 'Semester 1',
+        category: 'Study Guides',
+        fileName: 'CS404_AI_Revision_Guide.pdf',
+        fileSize: 1240000,
+        ownerId: 'CS-2026-001',
+        ownerName: 'Amina Hassan',
+        uploadedAt: now.subtract(const Duration(days: 4)),
+        status: ReviewStatus.approved,
+        downloadCount: 249,
+        likeCount: 77,
+        previewSnippet:
+            '1. Uninformed vs Informed Search (BFS, DFS, A*)\n'
+            '2. Adversarial Search & Alpha-Beta Pruning\n'
+            '3. Supervised Learning: Regression, Trees & Neural Nets',
+      ),
+      StudyDocument(
+        id: 'cs-pending-1',
+        title: 'Discrete Mathematics — Graph Theory Problem Set',
+        description: 'Practice assignment on mathematical induction, Eulerian paths, and planar graphs awaiting moderator approval.',
+        course: 'CS105 Discrete Math',
+        university: uni,
+        department: 'Computer Science',
+        year: '4th Year',
+        semester: 'Semester 1',
+        category: 'Assignments',
+        fileName: 'CS105_Graph_Theory_Set.txt',
+        fileSize: 5400,
+        ownerId: 'CS-2026-001',
+        ownerName: 'Amina Hassan',
+        uploadedAt: now.subtract(const Duration(hours: 2)),
         status: ReviewStatus.pending,
         downloadCount: 0,
         likeCount: 0,
-        fileContentBase64: base64Encode(
-          utf8.encode(
-            'CS105 Discrete Mathematics - Problem Set 3\n\n'
-            '1. Prove by mathematical induction that for all n >= 1:\n'
-            '   1 + 2 + ... + n = n(n + 1) / 2.\n\n'
-            '2. Determine whether K_{3,3} is planar and justify using Euler\'s formula.\n\n'
-            '3. Construct a truth table for (P -> Q) <-> (~Q -> ~P).',
-          ),
+        fileContentBase64: _b64Text(
+          'CS105 Discrete Mathematics - Graph Theory Problem Set\n\n'
+          '1. Prove by induction that 1 + 2 + ... + n = n(n + 1)/2.\n'
+          '2. Prove that K_{3,3} is non-planar using Euler formula.',
+        ),
+      ),
+
+      // ==================== INFORMATION TECHNOLOGY ====================
+      StudyDocument(
+        id: 'it-doc-1',
+        title: 'Enterprise Network Administration & Subnetting Notes',
+        description: 'Information Technology lecture notes covering VLANs, CIDR subnetting, DHCP/DNS configuration, and firewall rules.',
+        course: 'IT301 Network Administration',
+        university: uni,
+        department: 'Information Technology',
+        year: '3rd Year',
+        semester: 'Semester 1',
+        category: 'Lecture Notes',
+        fileName: 'IT301_Network_Admin_Notes.txt',
+        fileSize: 16200,
+        ownerId: 'IT-2026-002',
+        ownerName: 'Bereket Tadesse',
+        uploadedAt: now.subtract(const Duration(hours: 8)),
+        status: ReviewStatus.approved,
+        downloadCount: 289,
+        likeCount: 81,
+        fileContentBase64: _b64Text(
+          'IT301 Enterprise Network Administration\n'
+          'University: Addis Ababa University | Department: Information Technology\n\n'
+          '1. VLSM & CIDR Subnet Planning\n'
+          '2. VLAN Trunking (IEEE 802.1Q) & Inter-VLAN Routing\n'
+          '3. DHCP Relay, Internal DNS & Active Directory Integration\n'
+          '4. Perimeter Firewall ACLs & VPN Tunneling',
+        ),
+      ),
+      StudyDocument(
+        id: 'it-doc-2',
+        title: 'Database Security & Backup Midterm Exam (2025)',
+        description: 'Past Information Technology examination paper covering SQL injection defense, RBAC policies, and disaster recovery.',
+        course: 'IT304 Database Administration',
+        university: uni,
+        department: 'Information Technology',
+        year: '3rd Year',
+        semester: 'Semester 1',
+        category: 'Exams',
+        fileName: 'IT304_Database_Security_Midterm.pdf',
+        fileSize: 690000,
+        ownerId: 'IT-2026-002',
+        ownerName: 'Bereket Tadesse',
+        uploadedAt: now.subtract(const Duration(days: 2)),
+        status: ReviewStatus.approved,
+        downloadCount: 315,
+        likeCount: 93,
+        previewSnippet:
+            'Part I: Role-Based Access Control & Principle of Least Privilege\n'
+            'Part II: Full, Differential & Incremental Backup Schedules\n'
+            'Part III: Parameterized Queries & Audit Logging',
+      ),
+      StudyDocument(
+        id: 'it-doc-3',
+        title: 'Cloud Infrastructure & Virtualization Slides',
+        description: 'IT presentation slides introducing IaaS/PaaS/SaaS, Docker containers, reverse proxies, and high-availability clusters.',
+        course: 'IT310 Cloud Computing',
+        university: uni,
+        department: 'Information Technology',
+        year: '3rd Year',
+        semester: 'Semester 2',
+        category: 'Slides',
+        fileName: 'IT310_Cloud_Virtualization.pptx',
+        fileSize: 2890000,
+        ownerId: 'IT-2026-002',
+        ownerName: 'Bereket Tadesse',
+        uploadedAt: now.subtract(const Duration(days: 3)),
+        status: ReviewStatus.approved,
+        downloadCount: 204,
+        likeCount: 58,
+        previewSnippet:
+            'Module 1: Hypervisors vs Containers\n'
+            'Module 2: Load Balancing & Auto-Scaling Groups\n'
+            'Module 3: Object Storage & IAM Security Policies',
+      ),
+      StudyDocument(
+        id: 'it-doc-4',
+        title: 'IT Project Management — Risk Register Assignment',
+        description: 'Practical template and case study for building an IT project charter, WBS, and risk mitigation matrix.',
+        course: 'IT208 IT Project Management',
+        university: uni,
+        department: 'Information Technology',
+        year: '2nd Year',
+        semester: 'Semester 2',
+        category: 'Assignments',
+        fileName: 'IT208_Risk_Register_Assignment.txt',
+        fileSize: 7800,
+        ownerId: 'IT-2026-002',
+        ownerName: 'Bereket Tadesse',
+        uploadedAt: now.subtract(const Duration(days: 5)),
+        status: ReviewStatus.approved,
+        downloadCount: 152,
+        likeCount: 41,
+        fileContentBase64: _b64Text(
+          'IT208 IT Project Management - Assignment 2\n'
+          'Department: Information Technology\n\n'
+          'Prepare a Work Breakdown Structure (WBS) and Risk Register for a\n'
+          'campus-wide wireless upgrade covering budget, schedule, and uptime.',
+        ),
+      ),
+
+      // ==================== SOFTWARE ENGINEERING ====================
+      StudyDocument(
+        id: 'se-doc-1',
+        title: 'Software Architecture & Design Patterns Notes',
+        description: 'Software Engineering lecture notes detailing Clean Architecture, SOLID principles, MVVM, Repository, and Observer patterns.',
+        course: 'SE204 Software Architecture',
+        university: uni,
+        department: 'Software Engineering',
+        year: '2nd Year',
+        semester: 'Semester 2',
+        category: 'Lecture Notes',
+        fileName: 'SE204_Architecture_Patterns.txt',
+        fileSize: 19600,
+        ownerId: 'SE-2026-003',
+        ownerName: 'Sara Mekonnen',
+        uploadedAt: now.subtract(const Duration(hours: 10)),
+        status: ReviewStatus.approved,
+        downloadCount: 306,
+        likeCount: 88,
+        fileContentBase64: _b64Text(
+          'SE204 Software Architecture & Design Patterns\n'
+          'University: Addis Ababa University | Department: Software Engineering\n\n'
+          '- SOLID Principles & Dependency Inversion\n'
+          '- Layered, Hexagonal, and Clean Architecture\n'
+          '- Creational: Factory, Builder, Singleton\n'
+          '- Behavioral: Strategy, Observer, Command',
+        ),
+      ),
+      StudyDocument(
+        id: 'se-doc-2',
+        title: 'Software Testing & QA Final Exam Paper (2025)',
+        description: 'Past Software Engineering examination paper covering unit testing, boundary-value analysis, mocking, and CI/CD pipelines.',
+        course: 'SE302 Software Testing & QA',
+        university: uni,
+        department: 'Software Engineering',
+        year: '3rd Year',
+        semester: 'Semester 1',
+        category: 'Exams',
+        fileName: 'SE302_Testing_QA_Final_2025.pdf',
+        fileSize: 840000,
+        ownerId: 'SE-2026-003',
+        ownerName: 'Sara Mekonnen',
+        uploadedAt: now.subtract(const Duration(days: 2)),
+        status: ReviewStatus.approved,
+        downloadCount: 267,
+        likeCount: 74,
+        previewSnippet:
+            'Section A: Equivalence Partitioning & Boundary Values\n'
+            'Section B: White-Box Path Coverage & Cyclomatic Complexity\n'
+            'Section C: Automated Regression & Integration Suites',
+      ),
+      StudyDocument(
+        id: 'se-doc-3',
+        title: 'Agile Scrum & Requirements Engineering Slides',
+        description: 'Slide deck covering stakeholder interviews, user stories, acceptance criteria, sprint planning, and UML use cases.',
+        course: 'SE201 Requirements Engineering',
+        university: uni,
+        department: 'Software Engineering',
+        year: '2nd Year',
+        semester: 'Semester 1',
+        category: 'Slides',
+        fileName: 'SE201_Agile_Requirements.pptx',
+        fileSize: 1920000,
+        ownerId: 'SE-2026-003',
+        ownerName: 'Sara Mekonnen',
+        uploadedAt: now.subtract(const Duration(days: 4)),
+        status: ReviewStatus.approved,
+        downloadCount: 198,
+        likeCount: 55,
+        previewSnippet:
+            'Unit 1: Functional vs Non-Functional Requirements\n'
+            'Unit 2: User Stories, Epics & INVEST Criteria\n'
+            'Unit 3: Sprint Backlogs, Velocity & Retrospectives',
+      ),
+      StudyDocument(
+        id: 'se-doc-4',
+        title: 'DevOps & Git Flow Practical Lab Guide',
+        description: 'Step-by-step study guide for branching strategies, pull request reviews, semantic versioning, and automated builds.',
+        course: 'SE210 DevOps Foundations',
+        university: uni,
+        department: 'Software Engineering',
+        year: '2nd Year',
+        semester: 'Semester 2',
+        category: 'Study Guides',
+        fileName: 'SE210_DevOps_GitFlow_Guide.txt',
+        fileSize: 11200,
+        ownerId: 'SE-2026-003',
+        ownerName: 'Sara Mekonnen',
+        uploadedAt: now.subtract(const Duration(days: 6)),
+        status: ReviewStatus.approved,
+        downloadCount: 173,
+        likeCount: 46,
+        fileContentBase64: _b64Text(
+          'SE210 DevOps & Git Flow Practical Guide\n'
+          'Department: Software Engineering\n\n'
+          '1. Feature branches & Conventional Commits\n'
+          '2. Pull Request checklists & code review etiquette\n'
+          '3. Automated formatting, static analysis, and widget tests in CI',
         ),
       ),
     ];
@@ -506,15 +784,24 @@ class DocumentDemo {
 
   Future<void> add(DemoUser actor, StudyDocument document) async {
     if (!canUpload(actor)) {
+      throw Exception('Only student accounts can upload academic materials');
+    }
+    if (actor.id != document.ownerId || actor.name != document.ownerName) {
+      throw Exception('You cannot change upload ownership');
+    }
+    if (actor.university != document.university ||
+        actor.department != document.department) {
       throw Exception(
-        'Only student and lecturer accounts can submit documents',
+        'Students can only upload materials to their own university and department (${actor.department}).',
       );
     }
-    if (actor.id != document.ownerId) {
-      throw Exception('You can only submit documents under your own account');
+    if (actor.year != document.year) {
+      throw Exception(
+        'Upload academic year must match your student profile (${actor.year}).',
+      );
     }
     if (document.status != ReviewStatus.pending) {
-      throw Exception('New documents must be submitted as pending');
+      throw Exception('New uploads must remain pending until approved');
     }
     await all();
     _cache!.insert(0, document);
@@ -563,16 +850,15 @@ class DocumentDemo {
   }
 
   Future<StudyDocument> recordDownload(DemoUser actor, String docId) async {
-    await all();
-    final index = _cache!.indexWhere((d) => d.id == docId);
-    if (index < 0) {
-      throw Exception('Document not found');
-    }
-    final doc = _cache![index];
+    final doc = await getById(actor, docId);
     if (doc.status != ReviewStatus.approved && !canManage(actor, doc)) {
       throw Exception('Only approved documents can be downloaded');
     }
-    final updated = doc.copyWith(downloadCount: doc.downloadCount + 1);
+    await all();
+    final index = _cache!.indexWhere((d) => d.id == docId);
+    final updated = _cache![index].copyWith(
+      downloadCount: doc.downloadCount + 1,
+    );
     _cache![index] = updated;
     await _save();
 
@@ -585,35 +871,34 @@ class DocumentDemo {
   Future<Set<String>> savedDocumentIds(String userId) =>
       _readIdSet('$_savedPrefix$userId');
 
-  Future<bool> toggleSaved(String userId, String docId) async {
-    final saved = await savedDocumentIds(userId);
+  Future<bool> toggleSaved(DemoUser actor, String docId) async {
+    await getById(actor, docId);
+    final saved = await savedDocumentIds(actor.id);
     final isNowSaved = !saved.contains(docId);
     if (isNowSaved) {
       saved.add(docId);
     } else {
       saved.remove(docId);
     }
-    await _writeIdSet('$_savedPrefix$userId', saved);
+    await _writeIdSet('$_savedPrefix${actor.id}', saved);
     return isNowSaved;
   }
 
   Future<Set<String>> likedDocumentIds(String userId) =>
       _readIdSet('$_likedPrefix$userId');
 
-  Future<bool> toggleLike(String userId, String docId) async {
+  Future<bool> toggleLike(DemoUser actor, String docId) async {
+    await getById(actor, docId);
     await all();
     final index = _cache!.indexWhere((d) => d.id == docId);
-    if (index < 0) {
-      throw Exception('Document not found');
-    }
-    final liked = await likedDocumentIds(userId);
+    final liked = await likedDocumentIds(actor.id);
     final isNowLiked = !liked.contains(docId);
     if (isNowLiked) {
       liked.add(docId);
     } else {
       liked.remove(docId);
     }
-    await _writeIdSet('$_likedPrefix$userId', liked);
+    await _writeIdSet('$_likedPrefix${actor.id}', liked);
 
     final current = _cache![index];
     final nextLikes = isNowLiked
@@ -629,7 +914,9 @@ class DocumentDemo {
 
   Future<void> reset() async {
     _cache = _samples();
+    _departmentsCache = List<String>.from(AcademicCatalog.defaultDepartments);
     await _save();
+    await _saveDepartments();
   }
 
   Future<Set<String>> readNotificationIds() =>
@@ -651,8 +938,16 @@ class DocumentDemo {
       _writeKey(key, ids.join('|'));
 }
 
-bool canUpload(DemoUser? u) =>
-    u != null && (u.role == UserRole.student || u.role == UserRole.lecturer);
+bool canAccess(DemoUser? user, StudyDocument doc) {
+  if (user == null) return false;
+  if (user.role == UserRole.admin) return true;
+  final sameScope =
+      doc.university == user.university && doc.department == user.department;
+  if (!sameScope) return false;
+  return doc.status == ReviewStatus.approved || doc.ownerId == user.id;
+}
+
+bool canUpload(DemoUser? u) => u?.role == UserRole.student;
 bool canReview(DemoUser? u) => u?.role == UserRole.admin;
 bool canManage(DemoUser? u, StudyDocument d) =>
     u != null && (u.role == UserRole.admin || u.id == d.ownerId);
