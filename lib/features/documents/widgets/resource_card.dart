@@ -32,15 +32,25 @@ class ResourceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
     final categoryMeta = StudyCategories.metaFor(document.category);
     final fileStyle = FileTypeStyle.fromFileName(document.fileName);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
-        color: AppColors.card,
+        color: palette.card,
         borderRadius: BorderRadius.circular(AppSpace.cardRadius),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: palette.border),
+        boxShadow: palette.isDark
+            ? const []
+            : const [
+                BoxShadow(
+                  color: Color(0x0A0F172A),
+                  blurRadius: 8,
+                  offset: Offset(0, 2),
+                ),
+              ],
       ),
       child: Material(
         color: Colors.transparent,
@@ -49,15 +59,15 @@ class ResourceCard extends StatelessWidget {
           onTap: onTap,
           borderRadius: BorderRadius.circular(AppSpace.cardRadius),
           child: Padding(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(13),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    FileTypeAvatar(fileName: document.fileName, size: 46),
-                    const SizedBox(width: 12),
+                    FileTypeAvatar(fileName: document.fileName, size: 44),
+                    const SizedBox(width: 11),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -70,13 +80,17 @@ class ResourceCard extends StatelessWidget {
                               InfoBadge(
                                 text: document.category,
                                 foreground: categoryMeta.foreground,
-                                background: categoryMeta.background,
+                                background: palette.isDark
+                                    ? categoryMeta.foreground.withValues(
+                                        alpha: 0.16,
+                                      )
+                                    : categoryMeta.background,
                               ),
                               InfoBadge(
                                 text:
                                     '${fileStyle.label} • ${formatFileSize(document.fileSize)}',
-                                foreground: AppColors.slate,
-                                background: const Color(0xFFF3F2F8),
+                                foreground: palette.slate,
+                                background: palette.chipBg,
                               ),
                               if (showStatus ||
                                   document.status != ReviewStatus.approved)
@@ -89,10 +103,10 @@ class ResourceCard extends StatelessWidget {
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: AppTypography.style(
-                              fontSize: 15,
+                              fontSize: 14.5,
                               fontWeight: FontWeight.w700,
                               height: 1.28,
-                              color: AppColors.navy,
+                              color: palette.ink,
                             ),
                           ),
                         ],
@@ -137,7 +151,9 @@ class ResourceCard extends StatelessWidget {
                     else if (onToggleSave != null)
                       IconButton(
                         onPressed: onToggleSave,
-                        tooltip: isSaved ? 'Remove from Saved' : 'Save resource',
+                        tooltip: isSaved
+                            ? 'Remove from Saved'
+                            : 'Save resource',
                         visualDensity: VisualDensity.compact,
                         constraints: const BoxConstraints(
                           minWidth: 38,
@@ -147,13 +163,13 @@ class ResourceCard extends StatelessWidget {
                           isSaved
                               ? Icons.bookmark_rounded
                               : Icons.bookmark_outline_rounded,
-                          color: isSaved ? AppColors.purple : AppColors.muted,
-                          size: 22,
+                          color: isSaved ? palette.primary : palette.muted,
+                          size: 21,
                         ),
                       ),
                   ],
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 9),
                 Wrap(
                   spacing: 12,
                   runSpacing: 4,
@@ -180,7 +196,9 @@ class ResourceCard extends StatelessWidget {
                       vertical: 8,
                     ),
                     decoration: BoxDecoration(
-                      color: AppColors.errorBg.withValues(alpha: 0.7),
+                      color: AppColors.errorBg.withValues(
+                        alpha: palette.isDark ? 0.2 : 0.75,
+                      ),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Text(
@@ -195,22 +213,22 @@ class ResourceCard extends StatelessWidget {
                     ),
                   ),
                 ],
-                const SizedBox(height: 10),
-                const Divider(height: 1, color: AppColors.border),
                 const SizedBox(height: 9),
+                Divider(height: 1, color: palette.border),
+                const SizedBox(height: 8),
                 Row(
                   children: [
                     CircleAvatar(
-                      radius: 11,
-                      backgroundColor: AppColors.surfaceTint,
+                      radius: 10,
+                      backgroundColor: palette.primarySoft,
                       child: Text(
                         document.ownerName.isEmpty
                             ? '?'
                             : document.ownerName[0].toUpperCase(),
                         style: AppTypography.style(
-                          fontSize: 10.5,
+                          fontSize: 10,
                           fontWeight: FontWeight.w700,
-                          color: AppColors.purple,
+                          color: palette.primary,
                         ),
                       ),
                     ),
@@ -221,13 +239,13 @@ class ResourceCard extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: AppTypography.style(
-                          fontSize: 12,
-                          color: AppColors.muted,
+                          fontSize: 11.5,
+                          color: palette.muted,
                           fontWeight: FontWeight.w500,
                         ),
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 6),
                     _MetricPill(
                       icon: isDownloaded
                           ? Icons.download_done_rounded
@@ -235,7 +253,7 @@ class ResourceCard extends StatelessWidget {
                       count: document.downloadCount,
                       active: isDownloaded,
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 6),
                     _MetricPill(
                       icon: isLiked
                           ? Icons.favorite_rounded
@@ -278,15 +296,25 @@ class CompactResourceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
     final categoryMeta = StudyCategories.metaFor(document.category);
     final fileStyle = FileTypeStyle.fromFileName(document.fileName);
 
     return Container(
-      width: 248,
+      width: 242,
       decoration: BoxDecoration(
-        color: AppColors.card,
+        color: palette.card,
         borderRadius: BorderRadius.circular(AppSpace.cardRadius),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: palette.border),
+        boxShadow: palette.isDark
+            ? const []
+            : const [
+                BoxShadow(
+                  color: Color(0x0A0F172A),
+                  blurRadius: 8,
+                  offset: Offset(0, 2),
+                ),
+              ],
       ),
       child: Material(
         color: Colors.transparent,
@@ -295,13 +323,13 @@ class CompactResourceCard extends StatelessWidget {
           onTap: onTap,
           borderRadius: BorderRadius.circular(AppSpace.cardRadius),
           child: Padding(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(13),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
-                    FileTypeAvatar(fileName: document.fileName, size: 40),
+                    FileTypeAvatar(fileName: document.fileName, size: 38),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Column(
@@ -310,15 +338,21 @@ class CompactResourceCard extends StatelessWidget {
                           InfoBadge(
                             text: highlightBadge ?? document.category,
                             foreground: categoryMeta.foreground,
-                            background: categoryMeta.background,
+                            background: palette.isDark
+                                ? categoryMeta.foreground.withValues(
+                                    alpha: 0.16,
+                                  )
+                                : categoryMeta.background,
                           ),
                           const SizedBox(height: 3),
                           Text(
                             '${fileStyle.label} • ${formatFileSize(document.fileSize)}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: AppTypography.style(
                               fontSize: 11,
                               fontWeight: FontWeight.w600,
-                              color: AppColors.muted,
+                              color: palette.muted,
                             ),
                           ),
                         ],
@@ -337,33 +371,33 @@ class CompactResourceCard extends StatelessWidget {
                           isSaved
                               ? Icons.bookmark_rounded
                               : Icons.bookmark_outline_rounded,
-                          color: isSaved ? AppColors.purple : AppColors.muted,
-                          size: 20,
+                          color: isSaved ? palette.primary : palette.muted,
+                          size: 19,
                         ),
                       ),
                   ],
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 Text(
                   document.title,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: AppTypography.style(
-                    fontSize: 14.5,
+                    fontSize: 14,
                     fontWeight: FontWeight.w700,
                     height: 1.25,
-                    color: AppColors.navy,
+                    color: palette.ink,
                   ),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 5),
                 Text(
                   document.course,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppTypography.style(
-                    fontSize: 12.5,
+                    fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.purple,
+                    color: palette.primary,
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -372,13 +406,13 @@ class CompactResourceCard extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppTypography.style(
-                    fontSize: 11.5,
-                    color: AppColors.muted,
+                    fontSize: 11,
+                    color: palette.muted,
                   ),
                 ),
                 const Spacer(),
-                const Divider(height: 1, color: AppColors.border),
-                const SizedBox(height: 8),
+                Divider(height: 1, color: palette.border),
+                const SizedBox(height: 7),
                 Row(
                   children: [
                     Expanded(
@@ -387,17 +421,18 @@ class CompactResourceCard extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: AppTypography.style(
-                          fontSize: 11.5,
+                          fontSize: 11,
                           fontWeight: FontWeight.w500,
-                          color: AppColors.slate,
+                          color: palette.slate,
                         ),
                       ),
                     ),
+                    const SizedBox(width: 4),
                     _MetricPill(
                       icon: Icons.download_rounded,
                       count: document.downloadCount,
                     ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: 4),
                     _MetricPill(
                       icon: isLiked
                           ? Icons.favorite_rounded
@@ -430,29 +465,32 @@ class _MetaItem extends StatelessWidget {
   final bool emphasize;
 
   @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Icon(
-        icon,
-        size: 14,
-        color: emphasize ? AppColors.purple : AppColors.muted,
-      ),
-      const SizedBox(width: 4),
-      Flexible(
-        child: Text(
-          text,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: AppTypography.style(
-            fontSize: 12.5,
-            fontWeight: emphasize ? FontWeight.w600 : FontWeight.w500,
-            color: emphasize ? AppColors.navy : AppColors.slate,
+  Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          icon,
+          size: 14,
+          color: emphasize ? palette.primary : palette.muted,
+        ),
+        const SizedBox(width: 4),
+        Flexible(
+          child: Text(
+            text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTypography.style(
+              fontSize: 12,
+              fontWeight: emphasize ? FontWeight.w600 : FontWeight.w500,
+              color: emphasize ? palette.ink : palette.slate,
+            ),
           ),
         ),
-      ),
-    ],
-  );
+      ],
+    );
+  }
 }
 
 class _MetricPill extends StatelessWidget {
@@ -460,38 +498,38 @@ class _MetricPill extends StatelessWidget {
     required this.icon,
     required this.count,
     this.active = false,
-    this.activeColor = AppColors.purple,
+    this.activeColor,
     this.onTap,
   });
 
   final IconData icon;
   final int count;
   final bool active;
-  final Color activeColor;
+  final Color? activeColor;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final fg = active ? activeColor : AppColors.slate;
-    final bg = active
-        ? activeColor.withValues(alpha: 0.1)
-        : const Color(0xFFF3F2F8);
+    final palette = AppPalette.of(context);
+    final resolvedActive = activeColor ?? palette.primary;
+    final fg = active ? resolvedActive : palette.slate;
+    final bg = active ? resolvedActive.withValues(alpha: 0.12) : palette.chipBg;
 
     final content = Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(18),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 14, color: fg),
-          const SizedBox(width: 4),
+          Icon(icon, size: 13, color: fg),
+          const SizedBox(width: 3),
           Text(
             '$count',
             style: AppTypography.style(
-              fontSize: 11.5,
+              fontSize: 11,
               fontWeight: FontWeight.w700,
               color: fg,
             ),
@@ -503,7 +541,7 @@ class _MetricPill extends StatelessWidget {
     if (onTap == null) return content;
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(18),
       child: content,
     );
   }
