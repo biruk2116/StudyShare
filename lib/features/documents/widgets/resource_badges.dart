@@ -28,8 +28,8 @@ abstract final class StudyCategories {
       label: 'Lecture Notes',
       shortLabel: 'Notes',
       icon: Icons.menu_book_rounded,
-      foreground: Color(0xFF5B35E5),
-      background: Color(0xFFF1EEFD),
+      foreground: Color(0xFF2563EB),
+      background: Color(0xFFEFF6FF),
     ),
     CategoryMeta(
       id: 'Slides',
@@ -52,8 +52,8 @@ abstract final class StudyCategories {
       label: 'Assignments',
       shortLabel: 'Labs',
       icon: Icons.assignment_rounded,
-      foreground: Color(0xFF2563EB),
-      background: Color(0xFFEFF6FF),
+      foreground: Color(0xFF0284C7),
+      background: Color(0xFFF0F9FF),
     ),
     CategoryMeta(
       id: 'Study Guides',
@@ -68,8 +68,8 @@ abstract final class StudyCategories {
       label: 'Research & Books',
       shortLabel: 'Research',
       icon: Icons.science_rounded,
-      foreground: Color(0xFF7C3AED),
-      background: Color(0xFFF5F3FF),
+      foreground: Color(0xFF4F46E5),
+      background: Color(0xFFEEF2FF),
     ),
   ];
 
@@ -146,8 +146,8 @@ class FileTypeStyle {
     return FileTypeStyle(
       label: ext.isEmpty ? 'FILE' : ext.toUpperCase(),
       icon: Icons.insert_drive_file_rounded,
-      foreground: AppColors.purple,
-      background: AppColors.surfaceTint,
+      foreground: AppColors.primary,
+      background: AppColors.primarySoft,
     );
   }
 }
@@ -167,13 +167,18 @@ class FileTypeAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final style = FileTypeStyle.fromFileName(fileName);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bg = isDark
+        ? style.foreground.withValues(alpha: 0.16)
+        : style.background;
+
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: style.background,
-        borderRadius: BorderRadius.circular(size * 0.28),
-        border: Border.all(color: style.foreground.withValues(alpha: 0.18)),
+        color: bg,
+        borderRadius: BorderRadius.circular(size * 0.26),
+        border: Border.all(color: style.foreground.withValues(alpha: 0.22)),
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -181,17 +186,19 @@ class FileTypeAvatar extends StatelessWidget {
           Icon(
             style.icon,
             color: style.foreground,
-            size: showExtensionBadge ? size * 0.44 : size * 0.54,
+            size: showExtensionBadge ? size * 0.43 : size * 0.52,
           ),
           if (showExtensionBadge) ...[
             const SizedBox(height: 1),
             Text(
               style.label,
+              maxLines: 1,
+              overflow: TextOverflow.clip,
               style: AppTypography.style(
-                fontSize: (size * 0.2).clamp(8.5, 11.0),
+                fontSize: (size * 0.19).clamp(8.5, 10.5),
                 fontWeight: FontWeight.w800,
                 color: style.foreground,
-                letterSpacing: 0.3,
+                letterSpacing: 0.2,
               ),
             ),
           ],
@@ -208,28 +215,35 @@ class StatusPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final (label, fg, bg, icon) = switch (status) {
       ReviewStatus.approved => (
         'Approved',
-        AppColors.success,
-        AppColors.successBg,
+        isDark ? const Color(0xFF4ADE80) : AppColors.success,
+        isDark
+            ? const Color(0xFF14532D).withValues(alpha: 0.55)
+            : AppColors.successBg,
         Icons.check_circle_rounded,
       ),
       ReviewStatus.pending => (
         'Pending',
-        AppColors.warning,
-        AppColors.warningBg,
+        isDark ? const Color(0xFFFBBF24) : AppColors.warning,
+        isDark
+            ? const Color(0xFF78350F).withValues(alpha: 0.55)
+            : AppColors.warningBg,
         Icons.schedule_rounded,
       ),
       ReviewStatus.rejected => (
         'Rejected',
-        AppColors.error,
-        AppColors.errorBg,
+        isDark ? const Color(0xFFF87171) : AppColors.error,
+        isDark
+            ? const Color(0xFF7F1D1D).withValues(alpha: 0.55)
+            : AppColors.errorBg,
         Icons.cancel_rounded,
       ),
     };
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(20),
@@ -257,43 +271,51 @@ class InfoBadge extends StatelessWidget {
   const InfoBadge({
     super.key,
     required this.text,
-    this.foreground = AppColors.purple,
-    this.background = AppColors.surfaceTint,
+    this.foreground,
+    this.background,
     this.icon,
   });
 
   final String text;
-  final Color foreground;
-  final Color background;
+  final Color? foreground;
+  final Color? background;
   final IconData? icon;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-    decoration: BoxDecoration(
-      color: background,
-      borderRadius: BorderRadius.circular(8),
-    ),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (icon != null) ...[
-          Icon(icon, size: 12, color: foreground),
-          const SizedBox(width: 4),
-        ],
-        Flexible(
-          child: Text(
-            text,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppTypography.style(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: foreground,
+  Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+    final fg = foreground ?? palette.primary;
+    final bg =
+        background ??
+        (palette.isDark ? fg.withValues(alpha: 0.16) : palette.primarySoft);
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(7),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 12, color: fg),
+            const SizedBox(width: 4),
+          ],
+          Flexible(
+            child: Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.style(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: fg,
+              ),
             ),
           ),
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 }
