@@ -14,10 +14,12 @@ class ProfileView extends StatelessWidget {
     super.key,
     required this.user,
     required this.documents,
+    required this.departmentCount,
     required this.savedCount,
     required this.unreadNotificationsCount,
     required this.onOpenMyUploads,
     required this.onOpenModeration,
+    required this.onOpenManageDepartments,
     required this.onOpenSaved,
     required this.onOpenNotifications,
     required this.onShowInfo,
@@ -27,10 +29,12 @@ class ProfileView extends StatelessWidget {
 
   final DemoUser user;
   final List<StudyDocument> documents;
+  final int departmentCount;
   final int savedCount;
   final int unreadNotificationsCount;
   final VoidCallback onOpenMyUploads;
   final VoidCallback onOpenModeration;
+  final VoidCallback onOpenManageDepartments;
   final VoidCallback onOpenSaved;
   final VoidCallback onOpenNotifications;
   final void Function(String title, String message) onShowInfo;
@@ -144,19 +148,33 @@ class ProfileView extends StatelessWidget {
           child: Column(
             children: [
               _AcademicInfoTile(
+                icon: Icons.location_city_outlined,
+                label: 'University',
+                value: user.university,
+              ),
+              Divider(height: 1, indent: 48, color: palette.border),
+              _AcademicInfoTile(
                 icon: Icons.account_balance_outlined,
                 label: 'Department',
                 value: user.department,
               ),
+              if (user.role == UserRole.student) ...[
+                Divider(height: 1, indent: 48, color: palette.border),
+                _AcademicInfoTile(
+                  icon: Icons.school_outlined,
+                  label: 'Academic Year & Semester',
+                  value: '${user.year} • ${user.semester}',
+                ),
+                Divider(height: 1, indent: 48, color: palette.border),
+                _AcademicInfoTile(
+                  icon: Icons.badge_outlined,
+                  label: 'Student ID',
+                  value: user.id,
+                ),
+              ],
               Divider(height: 1, indent: 48, color: palette.border),
               _AcademicInfoTile(
-                icon: Icons.school_outlined,
-                label: 'Academic Year',
-                value: user.year,
-              ),
-              Divider(height: 1, indent: 48, color: palette.border),
-              _AcademicInfoTile(
-                icon: Icons.badge_outlined,
+                icon: Icons.verified_user_outlined,
                 label: 'Account Role',
                 value:
                     '${user.role.name[0].toUpperCase()}${user.role.name.substring(1)}',
@@ -216,7 +234,7 @@ class ProfileView extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 8),
-        if (user.role == UserRole.admin)
+        if (user.role == UserRole.admin) ...[
           _ProfileActionTile(
             icon: Icons.fact_check_outlined,
             title: 'Review Queue',
@@ -224,6 +242,13 @@ class ProfileView extends StatelessWidget {
             badgeCount: pendingCount,
             onTap: onOpenModeration,
           ),
+          _ProfileActionTile(
+            icon: Icons.account_balance_outlined,
+            title: 'Manage Departments',
+            subtitle: '$departmentCount active departments',
+            onTap: onOpenManageDepartments,
+          ),
+        ],
         _ProfileActionTile(
           icon: Icons.folder_copy_outlined,
           title: 'My Uploads',
@@ -639,9 +664,16 @@ class _DocumentDetailsViewState extends State<DocumentDetailsView> {
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
     final doc = widget.document;
-    if (!canManage(widget.user, doc) && doc.status != ReviewStatus.approved) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => widget.onBack());
-      return const Center(child: Text('Access denied'));
+    if (!canAccess(widget.user, doc)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        widget.onMessage(
+          'Access denied: this resource belongs to another department.',
+        );
+        widget.onBack();
+      });
+      return const Center(
+        child: Text('Access denied: department restriction.'),
+      );
     }
 
     final fileStyle = FileTypeStyle.fromFileName(doc.fileName);
@@ -861,6 +893,12 @@ class _DocumentDetailsViewState extends State<DocumentDetailsView> {
                     ),
                     Divider(height: 1, indent: 44, color: palette.border),
                     _MetaRow(
+                      icon: Icons.location_city_outlined,
+                      label: 'University',
+                      value: doc.university,
+                    ),
+                    Divider(height: 1, indent: 44, color: palette.border),
+                    _MetaRow(
                       icon: Icons.account_balance_outlined,
                       label: 'Department',
                       value: doc.department,
@@ -868,14 +906,14 @@ class _DocumentDetailsViewState extends State<DocumentDetailsView> {
                     Divider(height: 1, indent: 44, color: palette.border),
                     _MetaRow(
                       icon: Icons.calendar_month_outlined,
-                      label: 'Academic Year',
-                      value: doc.year,
+                      label: 'Year & Semester',
+                      value: '${doc.year} • ${doc.semester}',
                     ),
                     Divider(height: 1, indent: 44, color: palette.border),
                     _MetaRow(
                       icon: Icons.person_outline_rounded,
-                      label: 'Contributor',
-                      value: doc.ownerName,
+                      label: 'Uploaded by',
+                      value: '${doc.ownerName} (${doc.ownerId})',
                     ),
                     Divider(height: 1, indent: 44, color: palette.border),
                     _MetaRow(
@@ -1301,7 +1339,7 @@ class _NotificationsViewState extends State<NotificationsView> {
                       title:
                           'No ${_filter == 'All' ? '' : '${_filter.toLowerCase()} '}notifications',
                       message: widget.user.role == UserRole.admin
-                          ? 'New student and lecturer submissions awaiting moderation will appear here.'
+                          ? 'New student submissions awaiting moderation will appear here.'
                           : 'Status updates for your submitted academic resources will show up here.',
                     )
                   else
@@ -1720,6 +1758,209 @@ class _MetaRow extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class ManageDepartmentsView extends StatefulWidget {
+  const ManageDepartmentsView({
+    super.key,
+    required this.user,
+    required this.departments,
+    required this.documents,
+    required this.onBack,
+    required this.onChanged,
+    required this.onMessage,
+  });
+
+  final DemoUser user;
+  final List<String> departments;
+  final List<StudyDocument> documents;
+  final VoidCallback onBack;
+  final Future<void> Function() onChanged;
+  final ValueChanged<String> onMessage;
+
+  @override
+  State<ManageDepartmentsView> createState() => _ManageDepartmentsViewState();
+}
+
+class _ManageDepartmentsViewState extends State<ManageDepartmentsView> {
+  final _nameController = TextEditingController();
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _addDepartment() async {
+    final name = _nameController.text.trim();
+    if (name.length < 2) {
+      widget.onMessage('Enter a valid department name.');
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      await DocumentDemo.instance.addDepartment(widget.user, name);
+      _nameController.clear();
+      await widget.onChanged();
+      widget.onMessage('Added “$name” department.');
+    } catch (error) {
+      widget.onMessage(error.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _removeDepartment(String name) async {
+    setState(() => _busy = true);
+    try {
+      await DocumentDemo.instance.removeDepartment(widget.user, name);
+      await widget.onChanged();
+      widget.onMessage('Removed “$name” department.');
+    } catch (error) {
+      widget.onMessage(error.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+    if (!canReview(widget.user)) {
+      return const Center(
+        child: Text('Only administrators can manage departments.'),
+      );
+    }
+
+    return Column(
+      children: [
+        PageTopBar(
+          title: 'Manage Departments',
+          subtitle: '${widget.departments.length} active departments',
+          onBack: widget.onBack,
+        ),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+            children: [
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: palette.card,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: palette.border),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Add Department',
+                      style: AppTypography.style(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: palette.ink,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _nameController,
+                            enabled: !_busy,
+                            style: AppTypography.style(
+                              fontSize: 13.5,
+                              color: palette.ink,
+                            ),
+                            decoration: const InputDecoration(
+                              hintText: 'e.g., Data Science',
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        FilledButton(
+                          onPressed: _busy ? null : _addDepartment,
+                          child: const Text('Add'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              ...widget.departments.map((dept) {
+                final count = widget.documents
+                    .where((d) => d.department == dept)
+                    .length;
+                final pendingCount = widget.documents
+                    .where(
+                      (d) =>
+                          d.department == dept &&
+                          d.status == ReviewStatus.pending,
+                    )
+                    .length;
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Material(
+                    color: palette.card,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(13),
+                      side: BorderSide(color: palette.border),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: ListTile(
+                      leading: Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color: palette.primarySoft,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Icon(
+                          Icons.account_balance_outlined,
+                          size: 19,
+                          color: palette.primary,
+                        ),
+                      ),
+                      title: Text(
+                        dept,
+                        style: AppTypography.style(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                          color: palette.ink,
+                        ),
+                      ),
+                      subtitle: Text(
+                        pendingCount > 0
+                            ? '$count resources • $pendingCount pending'
+                            : '$count resources',
+                        style: AppTypography.style(
+                          fontSize: 11.5,
+                          color: palette.muted,
+                        ),
+                      ),
+                      trailing: IconButton(
+                        tooltip: 'Remove $dept',
+                        onPressed: _busy || count > 0
+                            ? null
+                            : () => _removeDepartment(dept),
+                        icon: Icon(
+                          Icons.delete_outline_rounded,
+                          size: 20,
+                          color: count > 0 ? palette.muted : AppColors.error,
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              }),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
