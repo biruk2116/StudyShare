@@ -43,6 +43,7 @@ class _SavedResourcesViewState extends State<SavedResourcesView> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
     final accessible = widget.documents.where(
       (doc) =>
           doc.status == ReviewStatus.approved ||
@@ -62,12 +63,12 @@ class _SavedResourcesViewState extends State<SavedResourcesView> {
       children: [
         PageTopBar(
           title: 'Saved Library',
-          subtitle: 'Quick access to bookmarks & downloaded materials',
+          subtitle: 'Bookmarks & downloaded resources',
           onBack: widget.onBack,
         ),
         Expanded(
           child: RefreshIndicator(
-            color: AppColors.purple,
+            color: palette.primary,
             onRefresh: widget.onRefresh,
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
@@ -75,9 +76,9 @@ class _SavedResourcesViewState extends State<SavedResourcesView> {
                 Container(
                   padding: const EdgeInsets.all(4),
                   decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: AppColors.border),
+                    color: palette.card,
+                    borderRadius: BorderRadius.circular(13),
+                    border: Border.all(color: palette.border),
                   ),
                   child: Row(
                     children: [
@@ -97,7 +98,7 @@ class _SavedResourcesViewState extends State<SavedResourcesView> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
                 if (activeList.isEmpty)
                   EmptyStateCard(
                     icon: _filter == 'Bookmarked'
@@ -107,8 +108,8 @@ class _SavedResourcesViewState extends State<SavedResourcesView> {
                         ? 'No saved resources yet'
                         : 'No downloaded resources yet',
                     message: _filter == 'Bookmarked'
-                        ? 'Tap the bookmark icon on any lecture note, slide deck, or past exam to save it here for quick study.'
-                        : 'Resources you download from the library will appear here for fast reference.',
+                        ? 'Bookmark lecture notes, slides, or past exams to access them quickly.'
+                        : 'Materials you download will appear here for quick reference.',
                     actionLabel: 'Explore Resources',
                     onAction: widget.onExplore,
                   )
@@ -147,40 +148,43 @@ class _SegmentButton extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Expanded(
-    child: Material(
-      color: selected ? AppColors.purple : Colors.transparent,
-      borderRadius: BorderRadius.circular(10),
-      child: InkWell(
-        onTap: onTap,
+  Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+    return Expanded(
+      child: Material(
+        color: selected ? palette.primary : Colors.transparent,
         borderRadius: BorderRadius.circular(10),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                icon,
-                size: 16,
-                color: selected ? Colors.white : AppColors.slate,
-              ),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.style(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                    color: selected ? Colors.white : AppColors.navy,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(10),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 6),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  icon,
+                  size: 15,
+                  color: selected ? Colors.white : palette.slate,
+                ),
+                const SizedBox(width: 5),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.style(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: selected ? Colors.white : palette.ink,
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
