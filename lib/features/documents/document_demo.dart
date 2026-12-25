@@ -1,5 +1,7 @@
 import 'dart:convert';
+import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
@@ -27,6 +29,7 @@ class StudyDocument {
     this.likeCount = 0,
     this.localPath,
     this.previewSnippet,
+    this.fileContentBase64,
   });
 
   final String id;
@@ -47,10 +50,86 @@ class StudyDocument {
   final int likeCount;
   final String? localPath;
   final String? previewSnippet;
+  final String? fileContentBase64;
 
   String get fileExtension {
     if (!fileName.contains('.')) return 'FILE';
     return fileName.split('.').last.toUpperCase();
+  }
+
+  bool get hasStoredFileBytes =>
+      fileContentBase64 != null && fileContentBase64!.isNotEmpty;
+
+  Uint8List? decodeFileBytes() {
+    if (fileContentBase64 != null && fileContentBase64!.isNotEmpty) {
+      try {
+        return base64Decode(fileContentBase64!);
+      } catch (_) {
+        // Ignore malformed base64 and fall back to local path if present.
+      }
+    }
+    if (!kIsWeb && localPath != null && localPath!.isNotEmpty) {
+      try {
+        final file = File(localPath!);
+        if (file.existsSync()) {
+          return file.readAsBytesSync();
+        }
+      } catch (_) {
+        // Ignore unreadable local file paths.
+      }
+    }
+    return null;
+  }
+
+  String? extractReadableText() {
+    final ext = fileExtension.toLowerCase();
+    if (ext == 'txt') {
+      final bytes = decodeFileBytes();
+      if (bytes != null && bytes.isNotEmpty) {
+        final decoded = utf8.decode(bytes, allowMalformed: true).trim();
+        if (decoded.isNotEmpty) return decoded;
+      }
+    }
+    if (previewSnippet != null && previewSnippet!.trim().isNotEmpty) {
+      return previewSnippet!.trim();
+    }
+    return null;
+  }
+
+  ({Uint8List bytes, String exportFileName, bool isOriginalFile})
+  buildDownloadPayload() {
+    final original = decodeFileBytes();
+    if (original != null && original.isNotEmpty) {
+      return (bytes: original, exportFileName: fileName, isOriginalFile: true);
+    }
+    final summary = StringBuffer()
+      ..writeln('StudyShare Academic Resource Summary')
+      ..writeln('====================================')
+      ..writeln('Title: $title')
+      ..writeln('Course: $course')
+      ..writeln('Department: $department')
+      ..writeln('Academic Year: $year')
+      ..writeln('Category: $category')
+      ..writeln('Contributor: $ownerName')
+      ..writeln('Original File: $fileName (${formatFileSize(fileSize)})')
+      ..writeln('Uploaded: ${formatShortDate(uploadedAt)}')
+      ..writeln('')
+      ..writeln('Description:')
+      ..writeln(description.isEmpty ? 'No description provided.' : description);
+    if (previewSnippet != null && previewSnippet!.trim().isNotEmpty) {
+      summary
+        ..writeln('')
+        ..writeln('Outline / Content Notes:')
+        ..writeln(previewSnippet!.trim());
+    }
+    final base = fileName.contains('.')
+        ? fileName.substring(0, fileName.lastIndexOf('.'))
+        : fileName;
+    return (
+      bytes: Uint8List.fromList(utf8.encode(summary.toString())),
+      exportFileName: '${base}_StudyShare_Summary.txt',
+      isOriginalFile: false,
+    );
   }
 
   StudyDocument copyWith({
@@ -68,6 +147,7 @@ class StudyDocument {
     int? likeCount,
     String? localPath,
     String? previewSnippet,
+    String? fileContentBase64,
   }) => StudyDocument(
     id: id,
     title: title ?? this.title,
@@ -87,6 +167,7 @@ class StudyDocument {
     likeCount: likeCount ?? this.likeCount,
     localPath: localPath ?? this.localPath,
     previewSnippet: previewSnippet ?? this.previewSnippet,
+    fileContentBase64: fileContentBase64 ?? this.fileContentBase64,
   );
 
   StudyDocument withStatus(ReviewStatus s, [String why = '']) =>
@@ -111,6 +192,7 @@ class StudyDocument {
     'likeCount': likeCount,
     if (localPath != null) 'localPath': localPath,
     if (previewSnippet != null) 'previewSnippet': previewSnippet,
+    if (fileContentBase64 != null) 'fileContentBase64': fileContentBase64,
   };
 
   factory StudyDocument.fromJson(Map<String, dynamic> j) => StudyDocument(
@@ -132,6 +214,7 @@ class StudyDocument {
     likeCount: (j['likeCount'] as num?)?.toInt() ?? 0,
     localPath: j['localPath'] as String?,
     previewSnippet: j['previewSnippet'] as String?,
+    fileContentBase64: j['fileContentBase64'] as String?,
   );
 }
 
@@ -142,6 +225,7 @@ class DocumentDemo {
   final _storage = const FlutterSecureStorage();
   final Map<String, String> _memoryFallback = {};
 
+  static const int maxPersistedBytes = 2 * 1024 * 1024;
   static const _key = 'studyshare.demo.documents';
   static const _readNotificationsKey = 'studyshare.demo.read_notifications';
   static const _savedPrefix = 'studyshare.demo.saved.';
@@ -198,8 +282,7 @@ class DocumentDemo {
       StudyDocument(
         id: 'sample-0',
         title: 'Data Structures & Algorithms — Complete Lecture Notes',
-        description:
-            'Comprehensive lecture notes covering arrays, linked lists, trees, graphs, sorting, and asymptotic complexity with worked examples.',
+        description: 'Comprehensive lecture notes covering arrays, linked lists, trees, graphs, sorting, and asymptotic complexity with worked examples.',
         course: 'CS201 Data Structures',
         department: 'Computer Science',
         year: '2nd Year',
@@ -222,8 +305,7 @@ class DocumentDemo {
       StudyDocument(
         id: 'sample-1',
         title: 'Database Normalization & Indexing Slides',
-        description:
-            'Visual slide deck explaining ER modeling, 1NF to BCNF normalization steps, B+ tree indexing, and SQL query optimization.',
+        description: 'Visual slide deck explaining ER modeling, 1NF to BCNF normalization steps, B+ tree indexing, and SQL query optimization.',
         course: 'CS204 Database Systems',
         department: 'Computer Science',
         year: '2nd Year',
@@ -245,8 +327,7 @@ class DocumentDemo {
       StudyDocument(
         id: 'sample-2',
         title: 'Algorithms & Complexity Final Exam Paper (2024/2025)',
-        description:
-            'Official previous examination paper with five structured questions on dynamic programming, greedy algorithms, and NP-completeness.',
+        description: 'Official previous examination paper with five structured questions on dynamic programming, greedy algorithms, and NP-completeness.',
         course: 'CS201 Data Structures',
         department: 'Computer Science',
         year: '2024/2025',
@@ -267,8 +348,7 @@ class DocumentDemo {
       StudyDocument(
         id: 'sample-3',
         title: 'Object-Oriented Programming Lab Practicals & Exercises',
-        description:
-            'Weekly hands-on programming exercises covering inheritance, polymorphism, interfaces, design patterns, and unit testing.',
+        description: 'Weekly hands-on programming exercises covering inheritance, polymorphism, interfaces, design patterns, and unit testing.',
         course: 'CS108 OOP Lab',
         department: 'Computer Science',
         year: '1st Year',
@@ -290,8 +370,7 @@ class DocumentDemo {
       StudyDocument(
         id: 'sample-4',
         title: 'Computer Networks — TCP/IP, Routing & Subnetting Slides',
-        description:
-            'Lecture slides detailing the OSI & TCP/IP models, CIDR subnetting walkthroughs, DNS, HTTP/3, and congestion control.',
+        description: 'Lecture slides detailing the OSI & TCP/IP models, CIDR subnetting walkthroughs, DNS, HTTP/3, and congestion control.',
         course: 'ENG302 Computer Networks',
         department: 'Engineering',
         year: '3rd Year',
@@ -313,8 +392,7 @@ class DocumentDemo {
       StudyDocument(
         id: 'sample-5',
         title: 'Engineering Mathematics II — Midterm Past Paper & Solutions',
-        description:
-            'Solved midterm examination paper covering Laplace transforms, Fourier series, and partial differential equations.',
+        description: 'Solved midterm examination paper covering Laplace transforms, Fourier series, and partial differential equations.',
         course: 'ENG202 Engineering Math II',
         department: 'Engineering',
         year: '2nd Year',
@@ -335,8 +413,7 @@ class DocumentDemo {
       StudyDocument(
         id: 'sample-6',
         title: 'Operating Systems Process Scheduling & Concurrency Guide',
-        description:
-            'Concise exam revision guide summarizing CPU scheduling algorithms, semaphores, deadlocks, and virtual memory paging.',
+        description: 'Concise exam revision guide summarizing CPU scheduling algorithms, semaphores, deadlocks, and virtual memory paging.',
         course: 'CS305 Operating Systems',
         department: 'Computer Science',
         year: '3rd Year',
@@ -358,8 +435,7 @@ class DocumentDemo {
       StudyDocument(
         id: 'sample-7',
         title: 'Research Methodology & Academic Citation Handbook',
-        description:
-            'Reference textbook chapter covering literature reviews, hypothesis design, quantitative vs qualitative methods, and IEEE/APA formatting.',
+        description: 'Reference textbook chapter covering literature reviews, hypothesis design, quantitative vs qualitative methods, and IEEE/APA formatting.',
         course: 'HUM401 Research Methods',
         department: 'Arts & Humanities',
         year: '4th Year',
@@ -381,8 +457,7 @@ class DocumentDemo {
       StudyDocument(
         id: 'sample-8',
         title: 'Software Engineering Agile & UML Lecture Notes',
-        description:
-            'Student-friendly summary of SDLC models, Scrum ceremonies, use-case & sequence diagrams, and software testing pyramids.',
+        description: 'Student-friendly summary of SDLC models, Scrum ceremonies, use-case & sequence diagrams, and software testing pyramids.',
         course: 'CS210 Software Engineering',
         department: 'Computer Science',
         year: '2nd Year',
@@ -403,8 +478,7 @@ class DocumentDemo {
       StudyDocument(
         id: 'sample-9',
         title: 'Discrete Mathematics — Logic & Graph Theory Problem Set',
-        description:
-            'Practice assignment covering propositional logic proofs, mathematical induction, Eulerian paths, and planar graphs.',
+        description: 'Practice assignment covering propositional logic proofs, mathematical induction, Eulerian paths, and planar graphs.',
         course: 'CS105 Discrete Math',
         department: 'Computer Science',
         year: '1st Year',
@@ -417,19 +491,24 @@ class DocumentDemo {
         status: ReviewStatus.pending,
         downloadCount: 0,
         likeCount: 0,
-        previewSnippet:
+        fileContentBase64: base64Encode(
+          utf8.encode(
             'CS105 Discrete Mathematics - Problem Set 3\n\n'
             '1. Prove by mathematical induction that for all n >= 1:\n'
             '   1 + 2 + ... + n = n(n + 1) / 2.\n\n'
             '2. Determine whether K_{3,3} is planar and justify using Euler\'s formula.\n\n'
             '3. Construct a truth table for (P -> Q) <-> (~Q -> ~P).',
+          ),
+        ),
       ),
     ];
   }
 
   Future<void> add(DemoUser actor, StudyDocument document) async {
-    if (actor.role != UserRole.student) {
-      throw Exception('Only student accounts can submit documents');
+    if (!canUpload(actor)) {
+      throw Exception(
+        'Only student and lecturer accounts can submit documents',
+      );
     }
     if (actor.id != document.ownerId) {
       throw Exception('You can only submit documents under your own account');
@@ -448,7 +527,7 @@ class DocumentDemo {
     ReviewStatus status, [
     String reason = '',
   ]) async {
-    if (actor.role != UserRole.admin) {
+    if (!canReview(actor)) {
       throw Exception('Only administrators can review documents');
     }
     if (status == ReviewStatus.pending) {
@@ -476,7 +555,7 @@ class DocumentDemo {
       throw Exception('Document not found');
     }
     final doc = _cache![index];
-    if (actor.role != UserRole.admin && actor.id != doc.ownerId) {
+    if (!canManage(actor, doc)) {
       throw Exception('You can only remove your own uploads');
     }
     _cache!.removeAt(index);
@@ -553,7 +632,8 @@ class DocumentDemo {
     await _save();
   }
 
-  Future<Set<String>> readNotificationIds() => _readIdSet(_readNotificationsKey);
+  Future<Set<String>> readNotificationIds() =>
+      _readIdSet(_readNotificationsKey);
 
   Future<void> markNotificationsRead(Iterable<String> ids) async {
     final existing = await readNotificationIds();
@@ -571,6 +651,8 @@ class DocumentDemo {
       _writeKey(key, ids.join('|'));
 }
 
+bool canUpload(DemoUser? u) =>
+    u != null && (u.role == UserRole.student || u.role == UserRole.lecturer);
 bool canReview(DemoUser? u) => u?.role == UserRole.admin;
 bool canManage(DemoUser? u, StudyDocument d) =>
     u != null && (u.role == UserRole.admin || u.id == d.ownerId);
