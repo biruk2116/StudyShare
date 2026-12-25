@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/constants/academic_catalog.dart';
 import '../../core/theme/app_theme.dart';
 import '../auth/application/auth_controller.dart';
 import '../auth/data/auth_repository.dart';
@@ -18,11 +19,12 @@ import 'views/saved_view.dart';
 import 'views/upload_view.dart';
 import 'widgets/common_states.dart';
 
-enum _SecondaryView { none, saved, myUploads, moderation }
+enum _SecondaryView { none, saved, myUploads, moderation, manageDepartments }
 
 class _WorkspaceSnapshot {
   const _WorkspaceSnapshot({
     required this.documents,
+    required this.departments,
     required this.savedIds,
     required this.likedIds,
     required this.downloadedIds,
@@ -30,6 +32,7 @@ class _WorkspaceSnapshot {
   });
 
   final List<StudyDocument> documents;
+  final List<String> departments;
   final Set<String> savedIds;
   final Set<String> likedIds;
   final Set<String> downloadedIds;
@@ -44,29 +47,6 @@ class StudyHome extends StatefulWidget {
 }
 
 class _StudyHomeState extends State<StudyHome> {
-  static const _departments = [
-    'Computer Science',
-    'Engineering',
-    'Business',
-    'Medicine',
-    'Law',
-    'Arts & Humanities',
-    'Natural Sciences',
-    'Other',
-  ];
-
-  static const _years = [
-    '2025/2026',
-    '2024/2025',
-    '2023/2024',
-    '1st Year',
-    '2nd Year',
-    '3rd Year',
-    '4th Year',
-    'Graduate',
-    'Staff',
-  ];
-
   final _searchController = TextEditingController();
   final Set<String> _reviewingIds = {};
 
@@ -96,7 +76,12 @@ class _StudyHomeState extends State<StudyHome> {
     final user = context.read<AuthController>().currentUser;
     if (user != null && user.id != _loadedUserId) {
       _loadedUserId = user.id;
-      _fetchWorkspace(user.id);
+      _department = null;
+      _year = null;
+      _category = 'All';
+      _fileType = 'All';
+      _searchController.clear();
+      _fetchWorkspace(user);
     }
   }
 
@@ -106,24 +91,31 @@ class _StudyHomeState extends State<StudyHome> {
     super.dispose();
   }
 
-  Future<void> _fetchWorkspace(String userId) async {
+  Future<void> _fetchWorkspace(DemoUser user) async {
     try {
+      // Strictly query department-scoped documents from the data layer.
       final results = await Future.wait([
-        DocumentDemo.instance.all(),
-        DocumentDemo.instance.savedDocumentIds(userId),
-        DocumentDemo.instance.likedDocumentIds(userId),
-        DocumentDemo.instance.downloadedDocumentIds(userId),
+        DocumentDemo.instance.visibleTo(user),
+        DocumentDemo.instance.departments(),
+        DocumentDemo.instance.savedDocumentIds(user.id),
+        DocumentDemo.instance.likedDocumentIds(user.id),
+        DocumentDemo.instance.downloadedDocumentIds(user.id),
         DocumentDemo.instance.readNotificationIds(),
       ]);
       if (!mounted) return;
+      final departments = results[1] as List<String>;
       setState(() {
         _snapshot = _WorkspaceSnapshot(
           documents: results[0] as List<StudyDocument>,
-          savedIds: results[1] as Set<String>,
-          likedIds: results[2] as Set<String>,
-          downloadedIds: results[3] as Set<String>,
-          readNotificationIds: results[4] as Set<String>,
+          departments: departments,
+          savedIds: results[2] as Set<String>,
+          likedIds: results[3] as Set<String>,
+          downloadedIds: results[4] as Set<String>,
+          readNotificationIds: results[5] as Set<String>,
         );
+        if (_department != null && !departments.contains(_department)) {
+          _department = null;
+        }
         _loadError = null;
         _loading = false;
       });
@@ -174,14 +166,14 @@ class _StudyHomeState extends State<StudyHome> {
             _loading = true;
             _loadError = null;
           });
-          _fetchWorkspace(user.id);
+          _fetchWorkspace(user);
         },
       );
     } else if (_loading && _snapshot == null) {
       content = const LoadingStateView();
     } else {
       final data = _snapshot!;
-      final activeDoc = _resolveSelectedDocument(data.documents);
+      final activeDoc = _resolveSelectedDocument(user, data.documents);
       unreadCount = _unreadNotificationCount(
         user,
         data.documents,
@@ -213,8 +205,8 @@ class _StudyHomeState extends State<StudyHome> {
                 savedIds: data.savedIds,
                 likedIds: data.likedIds,
                 downloadedIds: data.downloadedIds,
-                onRefresh: () => _fetchWorkspace(user.id),
-                onOpenDocument: _openDocument,
+                onRefresh: () => _fetchWorkspace(user),
+                onOpenDocument: (doc) => _openDocument(user, doc),
                 onToggleSave: (doc) => _toggleSave(user, doc),
                 onToggleLike: (doc) => _toggleLike(user, doc),
                 onExplore: () => _selectTab(1, user),
@@ -230,7 +222,7 @@ class _StudyHomeState extends State<StudyHome> {
                 onBack: () =>
                     setState(() => _secondaryView = _SecondaryView.none),
                 onOpenUpload: () => _selectTab(2, user),
-                onOpenDocument: _openDocument,
+                onOpenDocument: (doc) => _openDocument(user, doc),
                 onToggleSave: (doc) => _toggleSave(user, doc),
                 onToggleLike: (doc) => _toggleLike(user, doc),
               ),
@@ -240,8 +232,17 @@ class _StudyHomeState extends State<StudyHome> {
                 reviewingIds: _reviewingIds,
                 onBack: () =>
                     setState(() => _secondaryView = _SecondaryView.none),
-                onOpenDocument: _openDocument,
+                onOpenDocument: (doc) => _openDocument(user, doc),
                 onAdminReview: (doc, action) => _review(doc, user, action),
+              ),
+              _SecondaryView.manageDepartments => ManageDepartmentsView(
+                user: user,
+                departments: data.departments,
+                documents: data.documents,
+                onBack: () =>
+                    setState(() => _secondaryView = _SecondaryView.none),
+                onChanged: () => _fetchWorkspace(user),
+                onMessage: _message,
               ),
               _SecondaryView.none => _tabPage(user, data, unreadCount),
             };
@@ -276,11 +277,14 @@ class _StudyHomeState extends State<StudyHome> {
     );
   }
 
-  StudyDocument? _resolveSelectedDocument(List<StudyDocument> docs) {
+  StudyDocument? _resolveSelectedDocument(
+    DemoUser user,
+    List<StudyDocument> docs,
+  ) {
     final selected = _selectedDocument;
     if (selected == null) return null;
     for (final doc in docs) {
-      if (doc.id == selected.id) return doc;
+      if (doc.id == selected.id && canAccess(user, doc)) return doc;
     }
     return null;
   }
@@ -306,11 +310,12 @@ class _StudyHomeState extends State<StudyHome> {
     0 => HomeDashboardView(
       user: user,
       documents: data.documents,
+      departmentCount: data.departments.length,
       savedIds: data.savedIds,
       likedIds: data.likedIds,
       downloadedIds: data.downloadedIds,
       unreadNotificationsCount: unreadNotificationsCount,
-      onRefresh: () => _fetchWorkspace(user.id),
+      onRefresh: () => _fetchWorkspace(user),
       onOpenSearch: () => setState(() {
         _tab = 1;
         _secondaryView = _SecondaryView.none;
@@ -335,6 +340,10 @@ class _StudyHomeState extends State<StudyHome> {
         _secondaryView = _SecondaryView.moderation;
         _selectedDocument = null;
       }),
+      onOpenManageDepartments: () => setState(() {
+        _secondaryView = _SecondaryView.manageDepartments;
+        _selectedDocument = null;
+      }),
       onOpenProfile: () => _selectTab(4, user),
       onOpenNotifications: () => _selectTab(3, user),
       onOpenExploreSorted: (sort) => setState(() {
@@ -343,7 +352,7 @@ class _StudyHomeState extends State<StudyHome> {
         _secondaryView = _SecondaryView.none;
         _selectedDocument = null;
       }),
-      onOpenDocument: _openDocument,
+      onOpenDocument: (doc) => _openDocument(user, doc),
       onToggleSave: (doc) => _toggleSave(user, doc),
       onToggleLike: (doc) => _toggleLike(user, doc),
       onAdminReview: (doc, action) => _review(doc, user, action),
@@ -360,8 +369,8 @@ class _StudyHomeState extends State<StudyHome> {
       selectedDepartment: _department,
       selectedYear: _year,
       selectedSort: _sort,
-      departments: _departments,
-      years: _years,
+      departments: data.departments,
+      years: AcademicCatalog.academicYears,
       onSearchChanged: (_) => setState(() {}),
       onCategoryChanged: (val) => setState(() => _category = val),
       onFileTypeChanged: (val) => setState(() => _fileType = val),
@@ -376,8 +385,8 @@ class _StudyHomeState extends State<StudyHome> {
         _year = null;
         _sort = 'Newest';
       }),
-      onRefresh: () => _fetchWorkspace(user.id),
-      onOpenDocument: _openDocument,
+      onRefresh: () => _fetchWorkspace(user),
+      onOpenDocument: (doc) => _openDocument(user, doc),
       onToggleSave: (doc) => _toggleSave(user, doc),
       onToggleLike: (doc) => _toggleLike(user, doc),
       onAdminReview: (doc, action) => _review(doc, user, action),
@@ -390,15 +399,13 @@ class _StudyHomeState extends State<StudyHome> {
               documents: data.documents,
               reviewingIds: _reviewingIds,
               onBack: () => _selectTab(0, user),
-              onOpenDocument: _openDocument,
+              onOpenDocument: (doc) => _openDocument(user, doc),
               onAdminReview: (doc, action) => _review(doc, user, action),
             )
           : UploadMaterialView(
               user: user,
-              departments: _departments,
-              years: _years,
               onSubmitted: () async {
-                await _fetchWorkspace(user.id);
+                await _fetchWorkspace(user);
                 if (!mounted) return;
                 setState(() {
                   _secondaryView = _SecondaryView.myUploads;
@@ -409,7 +416,6 @@ class _StudyHomeState extends State<StudyHome> {
                 );
               },
               onBack: () => _selectTab(0, user),
-              onExplore: () => _selectTab(1, user),
               onOpenModeration: () => setState(() {
                 _secondaryView = _SecondaryView.moderation;
                 _selectedDocument = null;
@@ -419,12 +425,13 @@ class _StudyHomeState extends State<StudyHome> {
       user: user,
       documents: data.documents,
       onBack: () => _selectTab(0, user),
-      onMarkedRead: () => _fetchWorkspace(user.id),
-      onOpenDocument: _openDocument,
+      onMarkedRead: () => _fetchWorkspace(user),
+      onOpenDocument: (doc) => _openDocument(user, doc),
     ),
     _ => ProfileView(
       user: user,
       documents: data.documents,
+      departmentCount: data.departments.length,
       savedCount: data.savedIds.length,
       unreadNotificationsCount: unreadNotificationsCount,
       onOpenMyUploads: () => setState(() {
@@ -433,6 +440,10 @@ class _StudyHomeState extends State<StudyHome> {
       }),
       onOpenModeration: () => setState(() {
         _secondaryView = _SecondaryView.moderation;
+        _selectedDocument = null;
+      }),
+      onOpenManageDepartments: () => setState(() {
+        _secondaryView = _SecondaryView.manageDepartments;
         _selectedDocument = null;
       }),
       onOpenSaved: () => setState(() {
@@ -604,14 +615,21 @@ class _StudyHomeState extends State<StudyHome> {
     });
   }
 
-  void _openDocument(StudyDocument doc) {
-    setState(() => _selectedDocument = doc);
+  Future<void> _openDocument(DemoUser user, StudyDocument doc) async {
+    try {
+      final verified = await DocumentDemo.instance.getById(user, doc.id);
+      if (mounted) {
+        setState(() => _selectedDocument = verified);
+      }
+    } catch (error) {
+      _message(error.toString().replaceFirst('Exception: ', ''));
+    }
   }
 
   Future<void> _toggleSave(DemoUser user, StudyDocument doc) async {
     try {
-      final saved = await DocumentDemo.instance.toggleSaved(user.id, doc.id);
-      await _fetchWorkspace(user.id);
+      final saved = await DocumentDemo.instance.toggleSaved(user, doc.id);
+      await _fetchWorkspace(user);
       _message(
         saved
             ? 'Saved “${doc.title}” to your library.'
@@ -624,8 +642,8 @@ class _StudyHomeState extends State<StudyHome> {
 
   Future<void> _toggleLike(DemoUser user, StudyDocument doc) async {
     try {
-      await DocumentDemo.instance.toggleLike(user.id, doc.id);
-      await _fetchWorkspace(user.id);
+      await DocumentDemo.instance.toggleLike(user, doc.id);
+      await _fetchWorkspace(user);
     } catch (error) {
       _message(error.toString().replaceFirst('Exception: ', ''));
     }
@@ -634,7 +652,7 @@ class _StudyHomeState extends State<StudyHome> {
   Future<void> _downloadDocument(DemoUser user, StudyDocument doc) async {
     try {
       final updated = await DocumentDemo.instance.recordDownload(user, doc.id);
-      await _fetchWorkspace(user.id);
+      await _fetchWorkspace(user);
       final payload = updated.buildDownloadPayload();
       String? savedLocation;
       try {
@@ -684,7 +702,7 @@ class _StudyHomeState extends State<StudyHome> {
       await DocumentDemo.instance.remove(user, doc.id);
       if (mounted) {
         setState(() => _selectedDocument = null);
-        await _fetchWorkspace(user.id);
+        await _fetchWorkspace(user);
         _message('Removed “${doc.title}”.');
       }
     } catch (error) {
@@ -741,7 +759,7 @@ class _StudyHomeState extends State<StudyHome> {
         action == 'approve' ? ReviewStatus.approved : ReviewStatus.rejected,
         reason,
       );
-      await _fetchWorkspace(actor.id);
+      await _fetchWorkspace(actor);
       _message(
         action == 'approve'
             ? 'Approved “${doc.title}”.'
