@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -44,7 +45,9 @@ class _UploadMaterialViewState extends State<UploadMaterialView> {
   String? _year;
   String? _category;
   PlatformFile? _file;
+  Uint8List? _pickedBytes;
   bool _busy = false;
+  double _progress = 0;
 
   static final List<String> _categories = StudyCategories.items
       .map((item) => item.id)
@@ -71,12 +74,14 @@ class _UploadMaterialViewState extends State<UploadMaterialView> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.user.role != UserRole.student) {
+    final palette = AppPalette.of(context);
+
+    if (!canUpload(widget.user)) {
       return Column(
         children: [
           PageTopBar(
             title: 'Upload Material',
-            subtitle: 'Contributor Guidelines',
+            subtitle: 'Contributor Permissions',
             onBack: widget.onBack,
           ),
           Expanded(
@@ -87,18 +92,10 @@ class _UploadMaterialViewState extends State<UploadMaterialView> {
                   icon: widget.user.role == UserRole.admin
                       ? Icons.verified_user_outlined
                       : Icons.info_outline_rounded,
-                  title: widget.user.role == UserRole.admin
-                      ? 'Administrator Accounts Review Submissions'
-                      : 'Student Upload Access Only',
-                  message: widget.user.role == UserRole.admin
-                      ? 'Admin accounts moderate and approve student uploads. Open the Review Queue to inspect pending materials.'
-                      : 'Lecturer document submissions are not enabled in this local demo. You can still browse, bookmark, and download library materials.',
-                  actionLabel: widget.user.role == UserRole.admin
-                      ? 'Open Review Queue'
-                      : 'Explore Library',
-                  onAction: widget.user.role == UserRole.admin
-                      ? widget.onOpenModeration
-                      : widget.onExplore,
+                  title: 'Administrator Moderation Account',
+                  message: 'Administrator accounts moderate and verify student and lecturer submissions. Open the Review Queue to inspect pending resources.',
+                  actionLabel: 'Open Review Queue',
+                  onAction: widget.onOpenModeration,
                 ),
               ),
             ),
@@ -111,7 +108,9 @@ class _UploadMaterialViewState extends State<UploadMaterialView> {
       children: [
         PageTopBar(
           title: 'Upload Resource',
-          subtitle: 'Share notes, slides, exams, or guides',
+          subtitle: widget.user.role == UserRole.lecturer
+              ? 'Share lecture notes, slides, or past exams'
+              : 'Share notes, slides, exams, or guides',
           onBack: widget.onBack,
         ),
         Expanded(
@@ -120,21 +119,26 @@ class _UploadMaterialViewState extends State<UploadMaterialView> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
               children: [
-                _FileDropzone(file: _file, onPick: _pickFile),
+                _FileDropzone(file: _file, onPick: _busy ? null : _pickFile),
                 if (_file != null) ...[
                   const SizedBox(height: 10),
                   _SelectedFileCard(
                     file: _file!,
-                    onClear: () => setState(() => _file = null),
+                    onClear: _busy
+                        ? null
+                        : () => setState(() {
+                            _file = null;
+                            _pickedBytes = null;
+                          }),
                   ),
                 ],
-                const SizedBox(height: 18),
+                const SizedBox(height: 14),
                 Container(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: AppColors.border),
+                    color: palette.card,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: palette.border),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -142,57 +146,70 @@ class _UploadMaterialViewState extends State<UploadMaterialView> {
                       Text(
                         'Resource Information',
                         style: AppTypography.style(
-                          fontSize: 16,
+                          fontSize: 15,
                           fontWeight: FontWeight.w700,
-                          color: AppColors.navy,
+                          color: palette.ink,
                         ),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 3),
                       Text(
-                        'Accurate titles and course tags help classmates find your upload faster.',
+                        'Clear titles and course codes help students find your material quickly.',
                         style: AppTypography.style(
-                          fontSize: 12.5,
-                          color: AppColors.muted,
+                          fontSize: 12,
+                          color: palette.muted,
                         ),
                       ),
-                      const SizedBox(height: 14),
-                      _FieldLabel(
+                      const SizedBox(height: 12),
+                      const _FieldLabel(
                         icon: Icons.title_rounded,
                         label: 'Resource Title *',
                       ),
                       TextFormField(
                         controller: _title,
                         validator: _required,
+                        enabled: !_busy,
                         textInputAction: TextInputAction.next,
-                        style: AppTypography.style(fontSize: 14),
+                        style: AppTypography.style(
+                          fontSize: 13.5,
+                          color: palette.ink,
+                        ),
                         decoration: const InputDecoration(
-                          hintText: 'e.g., Data Structures Lecture Notes Ch. 1-4',
+                          hintText:
+                              'e.g., Data Structures Lecture Notes Ch. 1–4',
                         ),
                       ),
-                      const SizedBox(height: 12),
-                      _FieldLabel(
+                      const SizedBox(height: 11),
+                      const _FieldLabel(
                         icon: Icons.school_outlined,
                         label: 'Course / Subject Name *',
                       ),
                       TextFormField(
                         controller: _course,
                         validator: _required,
+                        enabled: !_busy,
                         textInputAction: TextInputAction.next,
-                        style: AppTypography.style(fontSize: 14),
+                        style: AppTypography.style(
+                          fontSize: 13.5,
+                          color: palette.ink,
+                        ),
                         decoration: const InputDecoration(
                           hintText: 'e.g., CS201 Data Structures',
                         ),
                       ),
-                      const SizedBox(height: 12),
-                      _FieldLabel(
+                      const SizedBox(height: 11),
+                      const _FieldLabel(
                         icon: Icons.category_outlined,
                         label: 'Category *',
                       ),
                       DropdownButtonFormField<String>(
                         initialValue: _category,
                         isExpanded: true,
-                        validator: (v) => v == null ? 'Select a category' : null,
-                        style: AppTypography.style(fontSize: 14),
+                        validator: (v) =>
+                            v == null ? 'Select a category' : null,
+                        style: AppTypography.style(
+                          fontSize: 13.5,
+                          color: palette.ink,
+                        ),
                         decoration: const InputDecoration(
                           hintText: 'Select resource category',
                         ),
@@ -201,119 +218,144 @@ class _UploadMaterialViewState extends State<UploadMaterialView> {
                               (c) => DropdownMenuItem(value: c, child: Text(c)),
                             )
                             .toList(),
-                        onChanged: (v) => setState(() => _category = v),
+                        onChanged: _busy
+                            ? null
+                            : (v) => setState(() => _category = v),
                       ),
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                _FieldLabel(
-                                  icon: Icons.account_balance_outlined,
-                                  label: 'Department *',
+                      const SizedBox(height: 11),
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          final deptField = Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const _FieldLabel(
+                                icon: Icons.account_balance_outlined,
+                                label: 'Department *',
+                              ),
+                              DropdownButtonFormField<String>(
+                                initialValue: _department,
+                                isExpanded: true,
+                                validator: (v) => v == null ? 'Required' : null,
+                                style: AppTypography.style(
+                                  fontSize: 13,
+                                  color: palette.ink,
                                 ),
-                                DropdownButtonFormField<String>(
-                                  initialValue: _department,
-                                  isExpanded: true,
-                                  validator: (v) =>
-                                      v == null ? 'Required' : null,
-                                  style: AppTypography.style(fontSize: 13.5),
-                                  decoration: const InputDecoration(
-                                    hintText: 'Department',
-                                  ),
-                                  items: widget.departments
-                                      .map(
-                                        (d) => DropdownMenuItem(
-                                          value: d,
-                                          child: Text(
-                                            d,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
+                                decoration: const InputDecoration(
+                                  hintText: 'Department',
+                                ),
+                                items: widget.departments
+                                    .map(
+                                      (d) => DropdownMenuItem(
+                                        value: d,
+                                        child: Text(
+                                          d,
+                                          overflow: TextOverflow.ellipsis,
                                         ),
-                                      )
-                                      .toList(),
-                                  onChanged: (v) =>
-                                      setState(() => _department = v),
+                                      ),
+                                    )
+                                    .toList(),
+                                onChanged: _busy
+                                    ? null
+                                    : (v) => setState(() => _department = v),
+                              ),
+                            ],
+                          );
+                          final yearField = Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const _FieldLabel(
+                                icon: Icons.calendar_today_outlined,
+                                label: 'Year *',
+                              ),
+                              DropdownButtonFormField<String>(
+                                initialValue: _year,
+                                isExpanded: true,
+                                validator: (v) => v == null ? 'Required' : null,
+                                style: AppTypography.style(
+                                  fontSize: 13,
+                                  color: palette.ink,
                                 ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                _FieldLabel(
-                                  icon: Icons.calendar_today_outlined,
-                                  label: 'Year *',
+                                decoration: const InputDecoration(
+                                  hintText: 'Academic year',
                                 ),
-                                DropdownButtonFormField<String>(
-                                  initialValue: _year,
-                                  isExpanded: true,
-                                  validator: (v) =>
-                                      v == null ? 'Required' : null,
-                                  style: AppTypography.style(fontSize: 13.5),
-                                  decoration: const InputDecoration(
-                                    hintText: 'Academic year',
-                                  ),
-                                  items: widget.years
-                                      .map(
-                                        (y) => DropdownMenuItem(
-                                          value: y,
-                                          child: Text(
-                                            y,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
+                                items: widget.years
+                                    .map(
+                                      (y) => DropdownMenuItem(
+                                        value: y,
+                                        child: Text(
+                                          y,
+                                          overflow: TextOverflow.ellipsis,
                                         ),
-                                      )
-                                      .toList(),
-                                  onChanged: (v) => setState(() => _year = v),
-                                ),
+                                      ),
+                                    )
+                                    .toList(),
+                                onChanged: _busy
+                                    ? null
+                                    : (v) => setState(() => _year = v),
+                              ),
+                            ],
+                          );
+
+                          if (constraints.maxWidth < 330) {
+                            return Column(
+                              children: [
+                                deptField,
+                                const SizedBox(height: 11),
+                                yearField,
                               ],
-                            ),
-                          ),
-                        ],
+                            );
+                          }
+                          return Row(
+                            children: [
+                              Expanded(child: deptField),
+                              const SizedBox(width: 10),
+                              Expanded(child: yearField),
+                            ],
+                          );
+                        },
                       ),
-                      const SizedBox(height: 12),
-                      _FieldLabel(
+                      const SizedBox(height: 11),
+                      const _FieldLabel(
                         icon: Icons.notes_rounded,
                         label: 'Description (Optional)',
                       ),
                       TextFormField(
                         controller: _description,
+                        enabled: !_busy,
                         maxLines: 3,
-                        style: AppTypography.style(fontSize: 14),
+                        style: AppTypography.style(
+                          fontSize: 13.5,
+                          color: palette.ink,
+                        ),
                         decoration: const InputDecoration(
                           hintText:
-                              'Topics covered, exam semester, or study tips for students…',
+                              'Topics covered, exam semester, or study notes…',
                         ),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: AppColors.surfaceTint,
+                    color: palette.primarySoft,
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Row(
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.info_outline_rounded,
                         size: 18,
-                        color: AppColors.purple,
+                        color: palette.primary,
                       ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          'New uploads enter a brief admin review before appearing in the public library.',
+                          'All student and lecturer uploads enter moderation review before becoming public in the library.',
                           style: AppTypography.style(
-                            fontSize: 12.5,
-                            color: AppColors.navy,
+                            fontSize: 12,
+                            color: palette.ink,
                             height: 1.35,
                           ),
                         ),
@@ -321,29 +363,55 @@ class _UploadMaterialViewState extends State<UploadMaterialView> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 16),
-                SizedBox(
-                  height: 50,
-                  child: FilledButton.icon(
-                    onPressed: _busy ? null : _submit,
-                    icon: _busy
-                        ? const SizedBox.square(
-                            dimension: 18,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
-                          )
-                        : const Icon(Icons.cloud_upload_rounded, size: 20),
-                    label: Text(
-                      _busy ? 'Submitting…' : 'Submit for Review',
-                      style: AppTypography.style(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
-                      ),
+                if (_busy) ...[
+                  const SizedBox(height: 12),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(6),
+                    child: LinearProgressIndicator(
+                      value: _progress > 0 ? _progress : null,
+                      minHeight: 6,
+                      color: palette.primary,
+                      backgroundColor: palette.primarySoft,
                     ),
                   ),
+                ],
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    if (_file != null || _title.text.isNotEmpty) ...[
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: _busy ? null : _resetForm,
+                          child: const Text('Clear'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                    ],
+                    Expanded(
+                      flex: 2,
+                      child: SizedBox(
+                        height: 46,
+                        child: FilledButton.icon(
+                          onPressed: _busy ? null : _submit,
+                          icon: _busy
+                              ? const SizedBox.square(
+                                  dimension: 17,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Icon(
+                                  Icons.cloud_upload_rounded,
+                                  size: 19,
+                                ),
+                          label: Text(
+                            _busy ? 'Uploading…' : 'Submit for Review',
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -356,10 +424,23 @@ class _UploadMaterialViewState extends State<UploadMaterialView> {
   String? _required(String? value) =>
       value == null || value.trim().isEmpty ? 'This field is required' : null;
 
+  void _resetForm() {
+    _formKey.currentState?.reset();
+    _title.clear();
+    _course.clear();
+    _description.clear();
+    setState(() {
+      _file = null;
+      _pickedBytes = null;
+      _category = null;
+    });
+  }
+
   Future<void> _pickFile() async {
     try {
       final result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
+        withData: true,
         allowedExtensions: const ['pdf', 'doc', 'docx', 'ppt', 'pptx', 'txt'],
       );
       if (result == null || result.files.isEmpty || !mounted) return;
@@ -368,8 +449,21 @@ class _UploadMaterialViewState extends State<UploadMaterialView> {
         _showMessage('Please choose a file up to 20 MB.');
         return;
       }
+      Uint8List? bytes = file.bytes;
+      if (bytes == null && !kIsWeb && file.path != null) {
+        try {
+          final ioFile = File(file.path!);
+          if (await ioFile.exists()) {
+            bytes = await ioFile.readAsBytes();
+          }
+        } catch (_) {
+          // Ignore file read errors when path is sandboxed.
+        }
+      }
+      if (!mounted) return;
       setState(() {
         _file = file;
+        _pickedBytes = bytes;
         if (_title.text.trim().isEmpty) {
           final baseName = file.name.contains('.')
               ? file.name.substring(0, file.name.lastIndexOf('.'))
@@ -379,18 +473,6 @@ class _UploadMaterialViewState extends State<UploadMaterialView> {
       });
     } catch (error) {
       _showMessage('Could not select file: $error');
-    }
-  }
-
-  Future<String?> _readTextPreview(PlatformFile file) async {
-    if (file.extension?.toLowerCase() != 'txt') return null;
-    if (kIsWeb || file.path == null) return null;
-    try {
-      final content = await File(file.path!).readAsString();
-      if (content.trim().isEmpty) return null;
-      return content.length > 1800 ? '${content.substring(0, 1800)}…' : content;
-    } catch (_) {
-      return null;
     }
   }
 
@@ -409,9 +491,32 @@ class _UploadMaterialViewState extends State<UploadMaterialView> {
       _showMessage('Please choose a file up to 20 MB.');
       return;
     }
-    setState(() => _busy = true);
+
+    setState(() {
+      _busy = true;
+      _progress = 0.25;
+    });
+
     try {
-      final snippet = await _readTextPreview(_file!);
+      String? base64Bytes;
+      String? textSnippet;
+      final bytes = _pickedBytes;
+      if (bytes != null && bytes.isNotEmpty) {
+        if (bytes.length <= DocumentDemo.maxPersistedBytes) {
+          base64Bytes = base64Encode(bytes);
+        }
+        if (_file!.extension?.toLowerCase() == 'txt') {
+          final decoded = utf8.decode(bytes, allowMalformed: true).trim();
+          if (decoded.isNotEmpty) {
+            textSnippet = decoded.length > 2000
+                ? '${decoded.substring(0, 2000)}…'
+                : decoded;
+          }
+        }
+      }
+
+      if (mounted) setState(() => _progress = 0.7);
+
       await DocumentDemo.instance.add(
         widget.user,
         StudyDocument(
@@ -429,14 +534,23 @@ class _UploadMaterialViewState extends State<UploadMaterialView> {
           uploadedAt: DateTime.now(),
           status: ReviewStatus.pending,
           localPath: kIsWeb ? null : _file!.path,
-          previewSnippet: snippet,
+          previewSnippet: textSnippet,
+          fileContentBase64: base64Bytes,
         ),
       );
-      if (mounted) widget.onSubmitted();
+      if (mounted) {
+        setState(() => _progress = 1.0);
+        widget.onSubmitted();
+      }
     } catch (error) {
       _showMessage(error.toString().replaceFirst('Exception: ', ''));
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _progress = 0;
+        });
+      }
     }
   }
 
@@ -452,128 +566,133 @@ class _FileDropzone extends StatelessWidget {
   const _FileDropzone({required this.file, required this.onPick});
 
   final PlatformFile? file;
-  final VoidCallback onPick;
+  final VoidCallback? onPick;
 
   @override
-  Widget build(BuildContext context) => InkWell(
-    onTap: onPick,
-    borderRadius: BorderRadius.circular(18),
-    child: CustomPaint(
-      painter: _DashedBorderPainter(),
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 22),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-        ),
-        child: Column(
-          children: [
-            Container(
-              width: 52,
-              height: 52,
-              decoration: BoxDecoration(
-                color: AppColors.surfaceTint,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: const Icon(
-                Icons.cloud_upload_outlined,
-                color: AppColors.purple,
-                size: 28,
-              ),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              file == null ? 'Choose a study file' : 'Replace selected file',
-              style: AppTypography.style(
-                fontSize: 15.5,
-                fontWeight: FontWeight.w700,
-                color: AppColors.navy,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'PDF, PPT, PPTX, DOC, DOCX, or TXT • Max 20 MB',
-              textAlign: TextAlign.center,
-              style: AppTypography.style(
-                fontSize: 12.5,
-                color: AppColors.muted,
-              ),
-            ),
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-              decoration: BoxDecoration(
-                color: AppColors.purple,
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Text(
-                'Browse Files',
-                style: AppTypography.style(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white,
+  Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+    return InkWell(
+      onTap: onPick,
+      borderRadius: BorderRadius.circular(16),
+      child: CustomPaint(
+        painter: _DashedBorderPainter(color: palette.primary),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
+          decoration: BoxDecoration(
+            color: palette.card,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Column(
+            children: [
+              Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(
+                  color: palette.primarySoft,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(
+                  Icons.cloud_upload_outlined,
+                  color: palette.primary,
+                  size: 25,
                 ),
               ),
-            ),
-          ],
+              const SizedBox(height: 8),
+              Text(
+                file == null ? 'Choose a study file' : 'Replace selected file',
+                style: AppTypography.style(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w700,
+                  color: palette.ink,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                'PDF, PPT, PPTX, DOC, DOCX, TXT • Max 20 MB',
+                textAlign: TextAlign.center,
+                style: AppTypography.style(fontSize: 12, color: palette.muted),
+              ),
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 7,
+                ),
+                decoration: BoxDecoration(
+                  color: palette.primary,
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: Text(
+                  'Browse Files',
+                  style: AppTypography.style(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _SelectedFileCard extends StatelessWidget {
   const _SelectedFileCard({required this.file, required this.onClear});
 
   final PlatformFile file;
-  final VoidCallback onClear;
+  final VoidCallback? onClear;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(14),
-      border: Border.all(color: AppColors.purple.withValues(alpha: 0.35)),
-    ),
-    child: Row(
-      children: [
-        FileTypeAvatar(fileName: file.name, size: 40),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                file.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTypography.style(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.navy,
+  Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: palette.card,
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(color: palette.primary.withValues(alpha: 0.4)),
+      ),
+      child: Row(
+        children: [
+          FileTypeAvatar(fileName: file.name, size: 38),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  file.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.style(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: palette.ink,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                formatFileSize(file.size),
-                style: AppTypography.style(
-                  fontSize: 12,
-                  color: AppColors.muted,
+                Text(
+                  formatFileSize(file.size),
+                  style: AppTypography.style(
+                    fontSize: 11.5,
+                    color: palette.muted,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-        IconButton(
-          onPressed: onClear,
-          tooltip: 'Remove file',
-          icon: const Icon(Icons.close_rounded, size: 20, color: AppColors.slate),
-        ),
-      ],
-    ),
-  );
+          IconButton(
+            onPressed: onClear,
+            tooltip: 'Remove file',
+            icon: Icon(Icons.close_rounded, size: 19, color: palette.slate),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _FieldLabel extends StatelessWidget {
@@ -583,35 +702,46 @@ class _FieldLabel extends StatelessWidget {
   final String label;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 6),
-    child: Row(
-      children: [
-        Icon(icon, size: 16, color: AppColors.purple),
-        const SizedBox(width: 6),
-        Text(
-          label,
-          style: AppTypography.style(
-            fontSize: 12.5,
-            fontWeight: FontWeight.w600,
-            color: AppColors.navy,
+  Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 5),
+      child: Row(
+        children: [
+          Icon(icon, size: 15, color: palette.primary),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.style(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: palette.ink,
+              ),
+            ),
           ),
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 }
 
 class _DashedBorderPainter extends CustomPainter {
+  const _DashedBorderPainter({required this.color});
+
+  final Color color;
+
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = AppColors.purple.withValues(alpha: 0.45)
-      ..strokeWidth = 1.4
+      ..color = color.withValues(alpha: 0.45)
+      ..strokeWidth = 1.3
       ..style = PaintingStyle.stroke;
     final rect = RRect.fromRectAndRadius(
       Offset.zero & size,
-      const Radius.circular(18),
+      const Radius.circular(16),
     );
     final path = Path()..addRRect(rect);
     for (final metric in path.computeMetrics()) {
@@ -627,5 +757,6 @@ class _DashedBorderPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _DashedBorderPainter oldDelegate) =>
+      oldDelegate.color != color;
 }
