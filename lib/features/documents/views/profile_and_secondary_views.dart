@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../auth/data/auth_repository.dart';
@@ -38,6 +39,8 @@ class ProfileView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+    final themeController = context.watch<ThemeController>();
     final myDocs = documents.where((d) => d.ownerId == user.id).toList();
     final downloadsReceived = myDocs.fold<int>(
       0,
@@ -56,75 +59,67 @@ class ProfileView extends StatelessWidget {
           trailing: IconButton(
             onPressed: onOpenNotifications,
             tooltip: 'Notifications',
-            icon: const Icon(
+            icon: Icon(
               Icons.notifications_outlined,
-              color: AppColors.navy,
-              size: 22,
+              color: palette.ink,
+              size: 21,
             ),
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 6),
         Container(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: AppColors.border),
+            color: palette.card,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: palette.border),
           ),
           child: Column(
             children: [
               CircleAvatar(
-                radius: 36,
-                backgroundColor: AppColors.surfaceTint,
+                radius: 32,
+                backgroundColor: palette.primarySoft,
                 child: Text(
                   user.name.isEmpty ? '?' : user.name[0].toUpperCase(),
                   style: AppTypography.style(
-                    fontSize: 28,
+                    fontSize: 24,
                     fontWeight: FontWeight.w800,
-                    color: AppColors.purple,
+                    color: palette.primary,
                   ),
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               Text(
                 user.name,
                 textAlign: TextAlign.center,
                 style: AppTypography.style(
-                  fontSize: 19,
+                  fontSize: 18,
                   fontWeight: FontWeight.w800,
-                  color: AppColors.navy,
+                  color: palette.ink,
                 ),
               ),
-              const SizedBox(height: 3),
+              const SizedBox(height: 2),
               Text(
                 user.email,
+                textAlign: TextAlign.center,
                 style: AppTypography.style(
-                  fontSize: 13,
-                  color: AppColors.muted,
+                  fontSize: 12.5,
+                  color: palette.muted,
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               InfoBadge(
                 text: user.role.name.toUpperCase(),
                 icon: Icons.verified_user_outlined,
               ),
-              const SizedBox(height: 16),
-              const Divider(height: 1, color: AppColors.border),
               const SizedBox(height: 14),
+              Divider(height: 1, color: palette.border),
+              const SizedBox(height: 12),
               Row(
                 children: [
-                  _ProfileStat(
-                    value: '${myDocs.length}',
-                    label: 'Uploads',
-                  ),
-                  _ProfileStat(
-                    value: '$downloadsReceived',
-                    label: 'Downloads',
-                  ),
-                  _ProfileStat(
-                    value: '$savedCount',
-                    label: 'Saved',
-                  ),
+                  _ProfileStat(value: '${myDocs.length}', label: 'Uploads'),
+                  _ProfileStat(value: '$downloadsReceived', label: 'Downloads'),
+                  _ProfileStat(value: '$savedCount', label: 'Saved'),
                 ],
               ),
             ],
@@ -132,19 +127,19 @@ class ProfileView extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         Text(
-          'Academic Details',
+          'Academic Information',
           style: AppTypography.style(
-            fontSize: 15,
+            fontSize: 14,
             fontWeight: FontWeight.w700,
-            color: AppColors.navy,
+            color: palette.ink,
           ),
         ),
         const SizedBox(height: 8),
         Container(
           decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppColors.border),
+            color: palette.card,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: palette.border),
           ),
           child: Column(
             children: [
@@ -153,13 +148,13 @@ class ProfileView extends StatelessWidget {
                 label: 'Department',
                 value: user.department,
               ),
-              const Divider(height: 1, indent: 48, color: AppColors.border),
+              Divider(height: 1, indent: 48, color: palette.border),
               _AcademicInfoTile(
                 icon: Icons.school_outlined,
                 label: 'Academic Year',
                 value: user.year,
               ),
-              const Divider(height: 1, indent: 48, color: AppColors.border),
+              Divider(height: 1, indent: 48, color: palette.border),
               _AcademicInfoTile(
                 icon: Icons.badge_outlined,
                 label: 'Account Role',
@@ -171,11 +166,53 @@ class ProfileView extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         Text(
-          'Library & Workspace',
+          'Appearance',
           style: AppTypography.style(
-            fontSize: 15,
+            fontSize: 14,
             fontWeight: FontWeight.w700,
-            color: AppColors.navy,
+            color: palette.ink,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Container(
+          padding: const EdgeInsets.all(6),
+          decoration: BoxDecoration(
+            color: palette.card,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: palette.border),
+          ),
+          child: Row(
+            children: [
+              _ThemeOptionButton(
+                label: 'Light',
+                icon: Icons.light_mode_outlined,
+                selected: themeController.mode == ThemeMode.light,
+                onTap: () => themeController.setMode(ThemeMode.light),
+              ),
+              const SizedBox(width: 4),
+              _ThemeOptionButton(
+                label: 'Dark',
+                icon: Icons.dark_mode_outlined,
+                selected: themeController.mode == ThemeMode.dark,
+                onTap: () => themeController.setMode(ThemeMode.dark),
+              ),
+              const SizedBox(width: 4),
+              _ThemeOptionButton(
+                label: 'System',
+                icon: Icons.settings_suggest_outlined,
+                selected: themeController.mode == ThemeMode.system,
+                onTap: () => themeController.setMode(ThemeMode.system),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        Text(
+          'Workspace & Account',
+          style: AppTypography.style(
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+            color: palette.ink,
           ),
         ),
         const SizedBox(height: 8),
@@ -183,7 +220,7 @@ class ProfileView extends StatelessWidget {
           _ProfileActionTile(
             icon: Icons.fact_check_outlined,
             title: 'Review Queue',
-            subtitle: '$pendingCount pending student submissions',
+            subtitle: '$pendingCount pending submissions',
             badgeCount: pendingCount,
             onTap: onOpenModeration,
           ),
@@ -202,50 +239,78 @@ class ProfileView extends StatelessWidget {
         _ProfileActionTile(
           icon: Icons.notifications_none_rounded,
           title: 'Notifications',
-          subtitle: 'Review status updates & alerts',
+          subtitle: 'Status updates & review alerts',
           badgeCount: unreadNotificationsCount,
           onTap: onOpenNotifications,
         ),
         _ProfileActionTile(
           icon: Icons.settings_outlined,
-          title: 'Preferences',
-          subtitle: 'Local storage & study profile info',
+          title: 'Account Settings',
+          subtitle: 'Storage & local preferences',
           onTap: () => onShowInfo(
-            'Preferences',
-            'Profile preferences and saved resources are stored securely on this device.',
+            'Account Settings',
+            'Your session, bookmarks, theme preference, and submitted resources are stored securely on this device.',
           ),
         ),
         _ProfileActionTile(
           icon: Icons.help_outline_rounded,
           title: 'Help & Support',
-          subtitle: 'Guidelines & administrator support',
+          subtitle: 'Academic guidelines & admin help',
           onTap: () => onShowInfo(
             'Help & Support',
-            'Contact your university StudyShare administrator for account verification, course tags, or document review assistance.',
+            'Contact your university StudyShare administrator for account verification, course categorization, or review inquiries.',
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
         SizedBox(
-          height: 48,
+          height: 46,
           child: OutlinedButton.icon(
-            onPressed: onLogout,
+            onPressed: () => _confirmLogout(context),
             icon: const Icon(Icons.logout_rounded, color: AppColors.error),
             label: Text(
               'Sign Out',
               style: AppTypography.style(
-                fontSize: 14.5,
+                fontSize: 14,
                 fontWeight: FontWeight.w700,
                 color: AppColors.error,
               ),
             ),
             style: OutlinedButton.styleFrom(
-              backgroundColor: AppColors.errorBg.withValues(alpha: 0.45),
-              side: BorderSide(color: AppColors.error.withValues(alpha: 0.3)),
+              backgroundColor: AppColors.errorBg.withValues(
+                alpha: palette.isDark ? 0.16 : 0.55,
+              ),
+              side: BorderSide(color: AppColors.error.withValues(alpha: 0.35)),
             ),
           ),
         ),
       ],
     );
+  }
+
+  Future<void> _confirmLogout(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Sign out of StudyShare?'),
+        content: const Text(
+          'You can sign back in anytime with your university credentials.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.error),
+            child: const Text('Sign Out'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      onLogout();
+    }
   }
 }
 
@@ -284,10 +349,10 @@ class _MyUploadsViewState extends State<MyUploadsView> {
 
   @override
   Widget build(BuildContext context) {
-    final mine = widget.documents
-        .where((doc) => doc.ownerId == widget.user.id)
-        .toList()
-      ..sort((a, b) => b.uploadedAt.compareTo(a.uploadedAt));
+    final palette = AppPalette.of(context);
+    final mine =
+        widget.documents.where((doc) => doc.ownerId == widget.user.id).toList()
+          ..sort((a, b) => b.uploadedAt.compareTo(a.uploadedAt));
 
     final filtered = mine
         .where(
@@ -314,7 +379,7 @@ class _MyUploadsViewState extends State<MyUploadsView> {
                     icon: Icons.cloud_upload_rounded,
                     value: '${mine.length}',
                     label: 'Total',
-                    accent: AppColors.purple,
+                    accent: palette.primary,
                   ),
                   const SizedBox(width: 8),
                   StatSummaryTile(
@@ -334,7 +399,7 @@ class _MyUploadsViewState extends State<MyUploadsView> {
                   ),
                 ],
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(
@@ -346,22 +411,22 @@ class _MyUploadsViewState extends State<MyUploadsView> {
                             label: Text(
                               status,
                               style: AppTypography.style(
-                                fontSize: 12.5,
+                                fontSize: 12,
                                 fontWeight: FontWeight.w600,
                                 color: _statusFilter == status
                                     ? Colors.white
-                                    : AppColors.navy,
+                                    : palette.ink,
                               ),
                             ),
                             selected: _statusFilter == status,
                             onSelected: (_) =>
                                 setState(() => _statusFilter = status),
-                            selectedColor: AppColors.purple,
-                            backgroundColor: Colors.white,
+                            selectedColor: palette.primary,
+                            backgroundColor: palette.card,
                             side: BorderSide(
                               color: _statusFilter == status
-                                  ? AppColors.purple
-                                  : AppColors.border,
+                                  ? palette.primary
+                                  : palette.border,
                             ),
                           ),
                         ),
@@ -373,16 +438,15 @@ class _MyUploadsViewState extends State<MyUploadsView> {
               if (filtered.isEmpty)
                 EmptyStateCard(
                   icon: Icons.cloud_upload_outlined,
-                  title: 'No ${_statusFilter == 'All' ? '' : '${_statusFilter.toLowerCase()} '}uploads yet',
-                  message: widget.user.role == UserRole.student
+                  title:
+                      'No ${_statusFilter == 'All' ? '' : '${_statusFilter.toLowerCase()} '}uploads yet',
+                  message: canUpload(widget.user)
                       ? 'Share lecture notes, past exams, or assignments to help fellow students.'
                       : 'Resources submitted under your account will appear here.',
-                  actionLabel: widget.user.role == UserRole.student
+                  actionLabel: canUpload(widget.user)
                       ? 'Upload Resource'
                       : null,
-                  onAction: widget.user.role == UserRole.student
-                      ? widget.onOpenUpload
-                      : null,
+                  onAction: canUpload(widget.user) ? widget.onOpenUpload : null,
                 )
               else
                 ...filtered.map(
@@ -411,6 +475,7 @@ class ModerationQueueView extends StatelessWidget {
     super.key,
     required this.user,
     required this.documents,
+    required this.reviewingIds,
     required this.onBack,
     required this.onOpenDocument,
     required this.onAdminReview,
@@ -418,22 +483,23 @@ class ModerationQueueView extends StatelessWidget {
 
   final DemoUser user;
   final List<StudyDocument> documents;
+  final Set<String> reviewingIds;
   final VoidCallback onBack;
   final ValueChanged<StudyDocument> onOpenDocument;
   final void Function(StudyDocument doc, String action) onAdminReview;
 
   @override
   Widget build(BuildContext context) {
-    final pending = documents
-        .where((d) => d.status == ReviewStatus.pending)
-        .toList()
-      ..sort((a, b) => b.uploadedAt.compareTo(a.uploadedAt));
+    final palette = AppPalette.of(context);
+    final pending =
+        documents.where((d) => d.status == ReviewStatus.pending).toList()
+          ..sort((a, b) => b.uploadedAt.compareTo(a.uploadedAt));
 
     return Column(
       children: [
         PageTopBar(
           title: 'Review Queue',
-          subtitle: '${pending.length} pending student submissions',
+          subtitle: '${pending.length} pending submissions',
           onBack: onBack,
         ),
         Expanded(
@@ -444,18 +510,20 @@ class ModerationQueueView extends StatelessWidget {
                 const EmptyStateCard(
                   icon: Icons.verified_rounded,
                   title: 'All Caught Up',
-                  message:
-                      'There are no pending student document submissions to review right now.',
+                  message: 'There are no pending documents to review.',
                 )
               else
-                ...pending.map(
-                  (doc) => Column(
+                ...pending.map((doc) {
+                  final busy = reviewingIds.contains(doc.id);
+                  return Column(
                     children: [
                       ResourceCard(
                         document: doc,
                         showStatus: true,
                         onTap: () => onOpenDocument(doc),
-                        onAdminReview: (action) => onAdminReview(doc, action),
+                        onAdminReview: busy
+                            ? null
+                            : (action) => onAdminReview(doc, action),
                       ),
                       Padding(
                         padding: const EdgeInsets.only(bottom: 12),
@@ -463,7 +531,9 @@ class ModerationQueueView extends StatelessWidget {
                           children: [
                             Expanded(
                               child: OutlinedButton.icon(
-                                onPressed: () => onAdminReview(doc, 'reject'),
+                                onPressed: busy
+                                    ? null
+                                    : () => onAdminReview(doc, 'reject'),
                                 icon: const Icon(
                                   Icons.close_rounded,
                                   size: 18,
@@ -471,26 +541,44 @@ class ModerationQueueView extends StatelessWidget {
                                 ),
                                 label: Text(
                                   'Reject',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                   style: AppTypography.style(
-                                    fontSize: 13.5,
+                                    fontSize: 13,
                                     fontWeight: FontWeight.w700,
                                     color: AppColors.error,
                                   ),
                                 ),
                                 style: OutlinedButton.styleFrom(
                                   side: BorderSide(
-                                    color: AppColors.error.withValues(alpha: 0.4),
+                                    color: AppColors.error.withValues(
+                                      alpha: 0.4,
+                                    ),
                                   ),
-                                  backgroundColor: Colors.white,
+                                  backgroundColor: palette.card,
                                 ),
                               ),
                             ),
                             const SizedBox(width: 10),
                             Expanded(
                               child: FilledButton.icon(
-                                onPressed: () => onAdminReview(doc, 'approve'),
-                                icon: const Icon(Icons.check_rounded, size: 18),
-                                label: const Text('Approve'),
+                                onPressed: busy
+                                    ? null
+                                    : () => onAdminReview(doc, 'approve'),
+                                icon: busy
+                                    ? const SizedBox.square(
+                                        dimension: 15,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: Colors.white,
+                                        ),
+                                      )
+                                    : const Icon(Icons.check_rounded, size: 18),
+                                label: const Text(
+                                  'Approve',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                                 style: FilledButton.styleFrom(
                                   backgroundColor: AppColors.success,
                                 ),
@@ -500,8 +588,8 @@ class ModerationQueueView extends StatelessWidget {
                         ),
                       ),
                     ],
-                  ),
-                ),
+                  );
+                }),
             ],
           ),
         ),
@@ -549,6 +637,7 @@ class _DocumentDetailsViewState extends State<DocumentDetailsView> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
     final doc = widget.document;
     if (!canManage(widget.user, doc) && doc.status != ReviewStatus.approved) {
       WidgetsBinding.instance.addPostFrameCallback((_) => widget.onBack());
@@ -574,7 +663,7 @@ class _DocumentDetailsViewState extends State<DocumentDetailsView> {
                   widget.isSaved
                       ? Icons.bookmark_rounded
                       : Icons.bookmark_outline_rounded,
-                  color: widget.isSaved ? AppColors.purple : AppColors.navy,
+                  color: widget.isSaved ? palette.primary : palette.ink,
                 ),
               ),
               IconButton(
@@ -588,7 +677,7 @@ class _DocumentDetailsViewState extends State<DocumentDetailsView> {
                   widget.onMessage('Resource details copied to clipboard.');
                 },
                 tooltip: 'Share',
-                icon: const Icon(Icons.share_outlined, color: AppColors.navy),
+                icon: Icon(Icons.share_outlined, color: palette.ink),
               ),
             ],
           ),
@@ -598,29 +687,29 @@ class _DocumentDetailsViewState extends State<DocumentDetailsView> {
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
             children: [
               Container(
-                padding: const EdgeInsets.all(18),
+                padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: AppColors.border),
+                  color: palette.card,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: palette.border),
                 ),
                 child: Column(
                   children: [
-                    FileTypeAvatar(fileName: doc.fileName, size: 60),
-                    const SizedBox(height: 12),
+                    FileTypeAvatar(fileName: doc.fileName, size: 52),
+                    const SizedBox(height: 10),
                     Text(
                       doc.title,
                       textAlign: TextAlign.center,
                       style: AppTypography.style(
-                        fontSize: 18,
+                        fontSize: 17,
                         fontWeight: FontWeight.w800,
                         height: 1.25,
-                        color: AppColors.navy,
+                        color: palette.ink,
                       ),
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 8),
                     Wrap(
-                      spacing: 8,
+                      spacing: 6,
                       runSpacing: 6,
                       alignment: WrapAlignment.center,
                       children: [
@@ -628,15 +717,17 @@ class _DocumentDetailsViewState extends State<DocumentDetailsView> {
                           text:
                               '${fileStyle.label} • ${formatFileSize(doc.fileSize)}',
                           foreground: fileStyle.foreground,
-                          background: fileStyle.background,
+                          background: palette.isDark
+                              ? fileStyle.foreground.withValues(alpha: 0.16)
+                              : fileStyle.background,
                         ),
                         InfoBadge(text: doc.category),
                         StatusPill(status: doc.status),
                       ],
                     ),
-                    const SizedBox(height: 14),
-                    const Divider(height: 1, color: AppColors.border),
                     const SizedBox(height: 12),
+                    Divider(height: 1, color: palette.border),
+                    const SizedBox(height: 10),
                     Row(
                       children: [
                         _DetailMetric(
@@ -650,9 +741,7 @@ class _DocumentDetailsViewState extends State<DocumentDetailsView> {
                               : Icons.favorite_border_rounded,
                           value: '${doc.likeCount}',
                           label: 'Likes',
-                          color: widget.isLiked
-                              ? AppColors.pdfFg
-                              : AppColors.navy,
+                          color: widget.isLiked ? AppColors.pdfFg : palette.ink,
                           onTap: widget.onToggleLike,
                         ),
                         _DetailMetric(
@@ -661,9 +750,7 @@ class _DocumentDetailsViewState extends State<DocumentDetailsView> {
                               : Icons.bookmark_outline_rounded,
                           value: widget.isSaved ? 'Saved' : 'Save',
                           label: 'Bookmark',
-                          color: widget.isSaved
-                              ? AppColors.purple
-                              : AppColors.navy,
+                          color: widget.isSaved ? palette.primary : palette.ink,
                           onTap: widget.onToggleSave,
                         ),
                       ],
@@ -671,13 +758,16 @@ class _DocumentDetailsViewState extends State<DocumentDetailsView> {
                   ],
                 ),
               ),
-              if (doc.status == ReviewStatus.rejected && doc.reason.isNotEmpty) ...[
-                const SizedBox(height: 12),
+              if (doc.status == ReviewStatus.rejected &&
+                  doc.reason.isNotEmpty) ...[
+                const SizedBox(height: 10),
                 Container(
-                  padding: const EdgeInsets.all(14),
+                  padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: AppColors.errorBg,
-                    borderRadius: BorderRadius.circular(14),
+                    color: AppColors.errorBg.withValues(
+                      alpha: palette.isDark ? 0.22 : 1.0,
+                    ),
+                    borderRadius: BorderRadius.circular(13),
                   ),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -685,14 +775,14 @@ class _DocumentDetailsViewState extends State<DocumentDetailsView> {
                       const Icon(
                         Icons.error_outline_rounded,
                         color: AppColors.error,
-                        size: 20,
+                        size: 19,
                       ),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: 9),
                       Expanded(
                         child: Text(
                           'Rejection reason: ${doc.reason}',
                           style: AppTypography.style(
-                            fontSize: 13,
+                            fontSize: 12.5,
                             fontWeight: FontWeight.w600,
                             color: AppColors.error,
                           ),
@@ -702,93 +792,13 @@ class _DocumentDetailsViewState extends State<DocumentDetailsView> {
                   ),
                 ),
               ],
-              const SizedBox(height: 14),
-              Container(
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: AppColors.border),
-                ),
-                child: Column(
-                  children: [
-                    _MetaRow(
-                      icon: Icons.school_outlined,
-                      label: 'Course / Subject',
-                      value: doc.course,
-                    ),
-                    const Divider(height: 1, indent: 44, color: AppColors.border),
-                    _MetaRow(
-                      icon: Icons.account_balance_outlined,
-                      label: 'Department',
-                      value: doc.department,
-                    ),
-                    const Divider(height: 1, indent: 44, color: AppColors.border),
-                    _MetaRow(
-                      icon: Icons.calendar_month_outlined,
-                      label: 'Academic Year',
-                      value: doc.year,
-                    ),
-                    const Divider(height: 1, indent: 44, color: AppColors.border),
-                    _MetaRow(
-                      icon: Icons.person_outline_rounded,
-                      label: 'Contributor',
-                      value: doc.ownerName,
-                    ),
-                    const Divider(height: 1, indent: 44, color: AppColors.border),
-                    _MetaRow(
-                      icon: Icons.schedule_rounded,
-                      label: 'Uploaded',
-                      value: formatShortDate(doc.uploadedAt),
-                    ),
-                    const Divider(height: 1, indent: 44, color: AppColors.border),
-                    _MetaRow(
-                      icon: Icons.attach_file_rounded,
-                      label: 'File Name',
-                      value: doc.fileName,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 14),
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: AppColors.border),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'About this Resource',
-                      style: AppTypography.style(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.navy,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      doc.description.isEmpty
-                          ? 'No additional description provided by the contributor.'
-                          : doc.description,
-                      style: AppTypography.style(
-                        fontSize: 13.5,
-                        height: 1.5,
-                        color: AppColors.slate,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
               Row(
                 children: [
                   Expanded(
                     child: OutlinedButton.icon(
                       onPressed: () => _openPreviewSheet(context, doc),
-                      icon: const Icon(Icons.visibility_outlined, size: 19),
+                      icon: const Icon(Icons.visibility_outlined, size: 18),
                       label: const Text('Preview'),
                     ),
                   ),
@@ -810,7 +820,7 @@ class _DocumentDetailsViewState extends State<DocumentDetailsView> {
                           : null,
                       icon: _downloading
                           ? const SizedBox.square(
-                              dimension: 18,
+                              dimension: 17,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2,
                                 color: Colors.white,
@@ -820,7 +830,7 @@ class _DocumentDetailsViewState extends State<DocumentDetailsView> {
                               widget.isDownloaded
                                   ? Icons.download_done_rounded
                                   : Icons.download_rounded,
-                              size: 20,
+                              size: 19,
                             ),
                       label: Text(
                         _downloading
@@ -835,6 +845,86 @@ class _DocumentDetailsViewState extends State<DocumentDetailsView> {
                   ),
                 ],
               ),
+              const SizedBox(height: 12),
+              Container(
+                decoration: BoxDecoration(
+                  color: palette.card,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: palette.border),
+                ),
+                child: Column(
+                  children: [
+                    _MetaRow(
+                      icon: Icons.school_outlined,
+                      label: 'Course / Subject',
+                      value: doc.course,
+                    ),
+                    Divider(height: 1, indent: 44, color: palette.border),
+                    _MetaRow(
+                      icon: Icons.account_balance_outlined,
+                      label: 'Department',
+                      value: doc.department,
+                    ),
+                    Divider(height: 1, indent: 44, color: palette.border),
+                    _MetaRow(
+                      icon: Icons.calendar_month_outlined,
+                      label: 'Academic Year',
+                      value: doc.year,
+                    ),
+                    Divider(height: 1, indent: 44, color: palette.border),
+                    _MetaRow(
+                      icon: Icons.person_outline_rounded,
+                      label: 'Contributor',
+                      value: doc.ownerName,
+                    ),
+                    Divider(height: 1, indent: 44, color: palette.border),
+                    _MetaRow(
+                      icon: Icons.schedule_rounded,
+                      label: 'Uploaded',
+                      value: formatShortDate(doc.uploadedAt),
+                    ),
+                    Divider(height: 1, indent: 44, color: palette.border),
+                    _MetaRow(
+                      icon: Icons.attach_file_rounded,
+                      label: 'File Name',
+                      value: doc.fileName,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: palette.card,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: palette.border),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Description',
+                      style: AppTypography.style(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                        color: palette.ink,
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      doc.description.isEmpty
+                          ? 'No additional description provided by the contributor.'
+                          : doc.description,
+                      style: AppTypography.style(
+                        fontSize: 13,
+                        height: 1.48,
+                        color: palette.slate,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
               if (widget.user.role == UserRole.admin &&
                   doc.status == ReviewStatus.pending) ...[
                 const SizedBox(height: 12),
@@ -846,7 +936,7 @@ class _DocumentDetailsViewState extends State<DocumentDetailsView> {
                         icon: const Icon(
                           Icons.cancel_outlined,
                           color: AppColors.error,
-                          size: 19,
+                          size: 18,
                         ),
                         label: Text(
                           'Reject',
@@ -866,7 +956,7 @@ class _DocumentDetailsViewState extends State<DocumentDetailsView> {
                     Expanded(
                       child: FilledButton.icon(
                         onPressed: () => widget.onAdminReview('approve'),
-                        icon: const Icon(Icons.check_circle_outline, size: 19),
+                        icon: const Icon(Icons.check_circle_outline, size: 18),
                         label: const Text('Approve'),
                         style: FilledButton.styleFrom(
                           backgroundColor: AppColors.success,
@@ -877,18 +967,18 @@ class _DocumentDetailsViewState extends State<DocumentDetailsView> {
                 ),
               ],
               if (canManage(widget.user, doc)) ...[
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
                 TextButton.icon(
                   onPressed: () => _confirmDelete(context),
                   icon: const Icon(
                     Icons.delete_outline_rounded,
                     color: AppColors.error,
-                    size: 19,
+                    size: 18,
                   ),
                   label: Text(
                     'Delete Resource',
                     style: AppTypography.style(
-                      fontSize: 13.5,
+                      fontSize: 13,
                       fontWeight: FontWeight.w600,
                       color: AppColors.error,
                     ),
@@ -929,27 +1019,33 @@ class _DocumentDetailsViewState extends State<DocumentDetailsView> {
   }
 
   void _openPreviewSheet(BuildContext context, StudyDocument doc) {
+    final palette = AppPalette.of(context);
     final fileStyle = FileTypeStyle.fromFileName(doc.fileName);
+    final readableText = doc.extractReadableText();
+    final storedBytes = doc.decodeFileBytes();
+    final canDownload =
+        doc.status == ReviewStatus.approved || canManage(widget.user, doc);
+
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: palette.card,
       showDragHandle: true,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
       builder: (sheetContext) => DraggableScrollableSheet(
-        initialChildSize: 0.68,
+        initialChildSize: 0.7,
         minChildSize: 0.45,
         maxChildSize: 0.92,
         expand: false,
         builder: (_, scrollController) => ListView(
           controller: scrollController,
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+          padding: const EdgeInsets.fromLTRB(18, 4, 18, 24),
           children: [
             Row(
               children: [
-                FileTypeAvatar(fileName: doc.fileName, size: 42),
+                FileTypeAvatar(fileName: doc.fileName, size: 40),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -958,9 +1054,9 @@ class _DocumentDetailsViewState extends State<DocumentDetailsView> {
                       Text(
                         'Document Preview',
                         style: AppTypography.style(
-                          fontSize: 17,
+                          fontSize: 16.5,
                           fontWeight: FontWeight.w800,
-                          color: AppColors.navy,
+                          color: palette.ink,
                         ),
                       ),
                       Text(
@@ -969,71 +1065,100 @@ class _DocumentDetailsViewState extends State<DocumentDetailsView> {
                         overflow: TextOverflow.ellipsis,
                         style: AppTypography.style(
                           fontSize: 12,
-                          color: AppColors.muted,
+                          color: palette.muted,
                         ),
                       ),
                     ],
                   ),
                 ),
+                IconButton(
+                  tooltip: 'Close preview',
+                  onPressed: () => Navigator.pop(sheetContext),
+                  icon: Icon(Icons.close_rounded, color: palette.slate),
+                ),
               ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
             Container(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: AppColors.lavender,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppColors.border),
+                color: palette.canvas,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: palette.border),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    alignment: WrapAlignment.spaceBetween,
                     children: [
                       InfoBadge(
-                        text: '${fileStyle.label} Outline & Content',
+                        text: storedBytes != null
+                            ? 'Verified ${fileStyle.label} (${formatFileSize(storedBytes.length)})'
+                            : '${fileStyle.label} Metadata & Outline',
                         foreground: fileStyle.foreground,
-                        background: fileStyle.background,
+                        background: palette.isDark
+                            ? fileStyle.foreground.withValues(alpha: 0.16)
+                            : fileStyle.background,
                       ),
-                      const Spacer(),
-                      Text(
-                        doc.course,
-                        style: AppTypography.style(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.purple,
-                        ),
-                      ),
+                      InfoBadge(text: doc.course),
                     ],
                   ),
                   const SizedBox(height: 12),
-                  Text(
-                    doc.previewSnippet != null && doc.previewSnippet!.isNotEmpty
-                        ? doc.previewSnippet!
-                        : (doc.description.isNotEmpty
-                              ? doc.description
-                              : 'No inline preview text is available for this ${fileStyle.label} document. Use Download to save a copy for offline study.'),
-                    style: AppTypography.style(
-                      fontSize: 13.5,
-                      height: 1.55,
-                      color: AppColors.navy,
-                    ),
-                  ),
-                  if (doc.localPath != null) ...[
-                    const SizedBox(height: 12),
-                    const Divider(height: 1, color: AppColors.border),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Local file attached: ${doc.localPath}',
+                  if (readableText != null)
+                    SelectableText(
+                      readableText,
                       style: AppTypography.style(
-                        fontSize: 11.5,
-                        color: AppColors.muted,
+                        fontSize: 13,
+                        height: 1.55,
+                        color: palette.ink,
                       ),
+                    )
+                  else
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${fileStyle.label} binary files cannot be rendered page-by-page inside this viewer.',
+                          style: AppTypography.style(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: palette.ink,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          doc.description.isNotEmpty
+                              ? doc.description
+                              : 'Download the file to open it in a dedicated ${fileStyle.label} reader.',
+                          style: AppTypography.style(
+                            fontSize: 12.5,
+                            height: 1.45,
+                            color: palette.slate,
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
                 ],
               ),
             ),
+            if (canDownload) ...[
+              const SizedBox(height: 14),
+              FilledButton.icon(
+                onPressed: () {
+                  Navigator.pop(sheetContext);
+                  widget.onDownload();
+                },
+                icon: const Icon(Icons.download_rounded, size: 19),
+                label: Text(
+                  storedBytes != null
+                      ? 'Download ${fileStyle.label} Copy'
+                      : 'Export Study Summary',
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -1076,9 +1201,7 @@ class _NotificationsViewState extends State<NotificationsView> {
         ? widget.documents
               .where((d) => d.status == ReviewStatus.pending)
               .toList()
-        : widget.documents
-              .where((d) => d.ownerId == widget.user.id)
-              .toList();
+        : widget.documents.where((d) => d.ownerId == widget.user.id).toList();
     relevant.sort((a, b) => b.uploadedAt.compareTo(a.uploadedAt));
     return relevant
         .map(
@@ -1092,13 +1215,15 @@ class _NotificationsViewState extends State<NotificationsView> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
     final allNotices = _buildNotices();
+
     return Column(
       children: [
         PageTopBar(
           title: 'Notifications',
           subtitle: widget.user.role == UserRole.admin
-              ? 'Pending student submission alerts'
+              ? 'Pending submission alerts'
               : 'Updates on your uploaded materials',
           onBack: widget.onBack,
         ),
@@ -1120,35 +1245,37 @@ class _NotificationsViewState extends State<NotificationsView> {
               return ListView(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                 children: [
-                  Row(
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    alignment: WrapAlignment.spaceBetween,
                     children: [
-                      ...['All', 'Unread', 'Read'].map(
-                        (label) => Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: ChoiceChip(
+                      Wrap(
+                        spacing: 8,
+                        children: ['All', 'Unread', 'Read'].map((label) {
+                          final selected = _filter == label;
+                          return ChoiceChip(
                             label: Text(
                               label,
                               style: AppTypography.style(
-                                fontSize: 12.5,
+                                fontSize: 12,
                                 fontWeight: FontWeight.w600,
-                                color: _filter == label
-                                    ? Colors.white
-                                    : AppColors.navy,
+                                color: selected ? Colors.white : palette.ink,
                               ),
                             ),
-                            selected: _filter == label,
+                            selected: selected,
                             onSelected: (_) => setState(() => _filter = label),
-                            selectedColor: AppColors.purple,
-                            backgroundColor: Colors.white,
+                            selectedColor: palette.primary,
+                            backgroundColor: palette.card,
                             side: BorderSide(
-                              color: _filter == label
-                                  ? AppColors.purple
-                                  : AppColors.border,
+                              color: selected
+                                  ? palette.primary
+                                  : palette.border,
                             ),
-                          ),
-                        ),
+                          );
+                        }).toList(),
                       ),
-                      const Spacer(),
                       if (allNotices.isNotEmpty)
                         TextButton(
                           onPressed: () async {
@@ -1157,8 +1284,8 @@ class _NotificationsViewState extends State<NotificationsView> {
                             );
                             if (mounted) {
                               setState(
-                                () => _readIdsFuture =
-                                    DocumentDemo.instance.readNotificationIds(),
+                                () => _readIdsFuture = DocumentDemo.instance
+                                    .readNotificationIds(),
                               );
                               widget.onMarkedRead();
                             }
@@ -1171,9 +1298,11 @@ class _NotificationsViewState extends State<NotificationsView> {
                   if (notices.isEmpty)
                     EmptyStateCard(
                       icon: Icons.notifications_none_rounded,
-                      title: 'No ${_filter == 'All' ? '' : '${_filter.toLowerCase()} '}notifications',
-                      message:
-                          'Status updates for your submitted academic resources will show up here.',
+                      title:
+                          'No ${_filter == 'All' ? '' : '${_filter.toLowerCase()} '}notifications',
+                      message: widget.user.role == UserRole.admin
+                          ? 'New student and lecturer submissions awaiting moderation will appear here.'
+                          : 'Status updates for your submitted academic resources will show up here.',
                     )
                   else
                     ...notices.map((notice) {
@@ -1190,7 +1319,7 @@ class _NotificationsViewState extends State<NotificationsView> {
                           AppColors.warning,
                           widget.user.role == UserRole.admin
                               ? '${doc.ownerName} submitted “${doc.title}” for review.'
-                              : 'Your upload “${doc.title}” is pending admin review.',
+                              : 'Your upload “${doc.title}” is pending moderation review.',
                         ),
                         ReviewStatus.rejected => (
                           Icons.cancel_rounded,
@@ -1199,72 +1328,78 @@ class _NotificationsViewState extends State<NotificationsView> {
                         ),
                       };
 
-                      return Container(
-                        margin: const EdgeInsets.only(bottom: 10),
-                        decoration: BoxDecoration(
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: Material(
                           color: isRead
-                              ? Colors.white
-                              : AppColors.surfaceTint.withValues(alpha: 0.55),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                            color: isRead
-                                ? AppColors.border
-                                : AppColors.purple.withValues(alpha: 0.35),
-                          ),
-                        ),
-                        child: ListTile(
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 6,
-                          ),
-                          leading: Container(
-                            width: 40,
-                            height: 40,
-                            decoration: BoxDecoration(
-                              color: color.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Icon(icon, color: color, size: 22),
-                          ),
-                          title: Text(
-                            message,
-                            style: AppTypography.style(
-                              fontSize: 13.5,
-                              height: 1.35,
-                              fontWeight: isRead
-                                  ? FontWeight.w500
-                                  : FontWeight.w700,
-                              color: AppColors.navy,
+                              ? palette.card
+                              : palette.primarySoft.withValues(
+                                  alpha: palette.isDark ? 0.45 : 0.7,
+                                ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            side: BorderSide(
+                              color: isRead
+                                  ? palette.border
+                                  : palette.primary.withValues(alpha: 0.35),
                             ),
                           ),
-                          subtitle: Padding(
-                            padding: const EdgeInsets.only(top: 4),
-                            child: Text(
-                              '${doc.course} • ${formatRelativeTime(doc.uploadedAt)}',
+                          clipBehavior: Clip.antiAlias,
+                          child: ListTile(
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 6,
+                            ),
+                            leading: Container(
+                              width: 38,
+                              height: 38,
+                              decoration: BoxDecoration(
+                                color: color.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(11),
+                              ),
+                              child: Icon(icon, color: color, size: 20),
+                            ),
+                            title: Text(
+                              message,
                               style: AppTypography.style(
-                                fontSize: 12,
-                                color: AppColors.muted,
+                                fontSize: 13,
+                                height: 1.35,
+                                fontWeight: isRead
+                                    ? FontWeight.w500
+                                    : FontWeight.w700,
+                                color: palette.ink,
                               ),
                             ),
-                          ),
-                          trailing: !isRead
-                              ? const CircleAvatar(
-                                  radius: 4.5,
-                                  backgroundColor: AppColors.purple,
-                                )
-                              : null,
-                          onTap: () async {
-                            await DocumentDemo.instance
-                                .markNotificationsRead([notice.id]);
-                            if (mounted) {
-                              setState(
-                                () => _readIdsFuture =
-                                    DocumentDemo.instance.readNotificationIds(),
+                            subtitle: Padding(
+                              padding: const EdgeInsets.only(top: 4),
+                              child: Text(
+                                '${doc.course} • ${formatRelativeTime(doc.uploadedAt)}',
+                                style: AppTypography.style(
+                                  fontSize: 11.5,
+                                  color: palette.muted,
+                                ),
+                              ),
+                            ),
+                            trailing: !isRead
+                                ? CircleAvatar(
+                                    radius: 4.5,
+                                    backgroundColor: palette.primary,
+                                  )
+                                : null,
+                            onTap: () async {
+                              await DocumentDemo.instance.markNotificationsRead(
+                                [notice.id],
                               );
-                              widget.onMarkedRead();
-                              widget.onOpenDocument(doc);
-                            }
-                          },
+                              if (mounted) {
+                                setState(
+                                  () => _readIdsFuture = DocumentDemo.instance
+                                      .readNotificationIds(),
+                                );
+                                widget.onMarkedRead();
+                                widget.onOpenDocument(doc);
+                              }
+                            },
+                          ),
                         ),
                       );
                     }),
@@ -1291,25 +1426,85 @@ class _ProfileStat extends StatelessWidget {
   final String label;
 
   @override
-  Widget build(BuildContext context) => Expanded(
-    child: Column(
-      children: [
-        Text(
-          value,
-          style: AppTypography.style(
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
-            color: AppColors.navy,
+  Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+    return Expanded(
+      child: Column(
+        children: [
+          Text(
+            value,
+            style: AppTypography.style(
+              fontSize: 17,
+              fontWeight: FontWeight.w800,
+              color: palette.ink,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTypography.style(fontSize: 11.5, color: palette.muted),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ThemeOptionButton extends StatelessWidget {
+  const _ThemeOptionButton({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+    return Expanded(
+      child: Material(
+        color: selected ? palette.primary : Colors.transparent,
+        borderRadius: BorderRadius.circular(10),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(10),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 4),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  icon,
+                  size: 15,
+                  color: selected ? Colors.white : palette.slate,
+                ),
+                const SizedBox(width: 4),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.style(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: selected ? Colors.white : palette.ink,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
-        const SizedBox(height: 2),
-        Text(
-          label,
-          style: AppTypography.style(fontSize: 12, color: AppColors.muted),
-        ),
-      ],
-    ),
-  );
+      ),
+    );
+  }
 }
 
 class _AcademicInfoTile extends StatelessWidget {
@@ -1324,21 +1519,24 @@ class _AcademicInfoTile extends StatelessWidget {
   final String value;
 
   @override
-  Widget build(BuildContext context) => ListTile(
-    leading: Icon(icon, size: 20, color: AppColors.purple),
-    title: Text(
-      label,
-      style: AppTypography.style(fontSize: 12, color: AppColors.muted),
-    ),
-    subtitle: Text(
-      value,
-      style: AppTypography.style(
-        fontSize: 14,
-        fontWeight: FontWeight.w600,
-        color: AppColors.navy,
+  Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+    return ListTile(
+      leading: Icon(icon, size: 19, color: palette.primary),
+      title: Text(
+        label,
+        style: AppTypography.style(fontSize: 11.5, color: palette.muted),
       ),
-    ),
-  );
+      subtitle: Text(
+        value,
+        style: AppTypography.style(
+          fontSize: 13.5,
+          fontWeight: FontWeight.w600,
+          color: palette.ink,
+        ),
+      ),
+    );
+  }
 }
 
 class _ProfileActionTile extends StatelessWidget {
@@ -1357,62 +1555,73 @@ class _ProfileActionTile extends StatelessWidget {
   final int badgeCount;
 
   @override
-  Widget build(BuildContext context) => Container(
-    margin: const EdgeInsets.only(bottom: 8),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(14),
-      border: Border.all(color: AppColors.border),
-    ),
-    child: ListTile(
-      leading: Container(
-        width: 38,
-        height: 38,
-        decoration: BoxDecoration(
-          color: AppColors.surfaceTint,
-          borderRadius: BorderRadius.circular(10),
+  Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: palette.card,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(13),
+          side: BorderSide(color: palette.border),
         ),
-        child: Icon(icon, color: AppColors.purple, size: 20),
-      ),
-      title: Text(
-        title,
-        style: AppTypography.style(
-          fontSize: 14,
-          fontWeight: FontWeight.w700,
-          color: AppColors.navy,
-        ),
-      ),
-      subtitle: Text(
-        subtitle,
-        style: AppTypography.style(fontSize: 12, color: AppColors.muted),
-      ),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (badgeCount > 0) ...[
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              decoration: BoxDecoration(
-                color: AppColors.purple,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Text(
-                '$badgeCount',
-                style: AppTypography.style(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white,
-                ),
-              ),
+        clipBehavior: Clip.antiAlias,
+        child: ListTile(
+          leading: Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: palette.primarySoft,
+              borderRadius: BorderRadius.circular(10),
             ),
-            const SizedBox(width: 4),
-          ],
-          const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
-        ],
+            child: Icon(icon, color: palette.primary, size: 19),
+          ),
+          title: Text(
+            title,
+            style: AppTypography.style(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w700,
+              color: palette.ink,
+            ),
+          ),
+          subtitle: Text(
+            subtitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTypography.style(fontSize: 11.5, color: palette.muted),
+          ),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (badgeCount > 0) ...[
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: palette.primary,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    '$badgeCount',
+                    style: AppTypography.style(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 4),
+              ],
+              Icon(Icons.chevron_right_rounded, color: palette.muted),
+            ],
+          ),
+          onTap: onTap,
+        ),
       ),
-      onTap: onTap,
-    ),
-  );
+    );
+  }
 }
 
 class _DetailMetric extends StatelessWidget {
@@ -1420,35 +1629,41 @@ class _DetailMetric extends StatelessWidget {
     required this.icon,
     required this.value,
     required this.label,
-    this.color = AppColors.navy,
+    this.color,
     this.onTap,
   });
 
   final IconData icon;
   final String value;
   final String label;
-  final Color color;
+  final Color? color;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+    final resolvedColor = color ?? palette.ink;
     final child = Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Column(
         children: [
-          Icon(icon, size: 20, color: color),
-          const SizedBox(height: 4),
+          Icon(icon, size: 19, color: resolvedColor),
+          const SizedBox(height: 3),
           Text(
             value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: AppTypography.style(
-              fontSize: 14,
+              fontSize: 13.5,
               fontWeight: FontWeight.w800,
-              color: color,
+              color: resolvedColor,
             ),
           ),
           Text(
             label,
-            style: AppTypography.style(fontSize: 11.5, color: AppColors.muted),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTypography.style(fontSize: 11, color: palette.muted),
           ),
         ],
       ),
@@ -1458,7 +1673,7 @@ class _DetailMetric extends StatelessWidget {
           ? child
           : InkWell(
               onTap: onTap,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(10),
               child: child,
             ),
     );
@@ -1477,31 +1692,34 @@ class _MetaRow extends StatelessWidget {
   final String value;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-    child: Row(
-      children: [
-        Icon(icon, size: 18, color: AppColors.purple),
-        const SizedBox(width: 10),
-        Text(
-          label,
-          style: AppTypography.style(fontSize: 13, color: AppColors.slate),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Text(
-            value,
-            textAlign: TextAlign.right,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: AppTypography.style(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: AppColors.navy,
+  Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      child: Row(
+        children: [
+          Icon(icon, size: 17, color: palette.primary),
+          const SizedBox(width: 10),
+          Text(
+            label,
+            style: AppTypography.style(fontSize: 12.5, color: palette.slate),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              value,
+              textAlign: TextAlign.right,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.style(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: palette.ink,
+              ),
             ),
           ),
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 }
