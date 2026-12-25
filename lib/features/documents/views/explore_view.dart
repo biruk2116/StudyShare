@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/constants/academic_catalog.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../auth/data/auth_repository.dart';
 import '../document_demo.dart';
@@ -80,13 +81,6 @@ class _ExploreViewState extends State<ExploreView> {
     'Title A–Z',
     'Oldest',
   ];
-  static const _suggestions = [
-    'Data Structures',
-    'Database',
-    'Exam',
-    'Networks',
-    'Operating Systems',
-  ];
 
   Timer? _debounce;
   String _appliedQuery = '';
@@ -115,19 +109,26 @@ class _ExploreViewState extends State<ExploreView> {
       widget.searchController.text.trim().isNotEmpty ||
       widget.selectedCategory != 'All' ||
       widget.selectedFileType != 'All' ||
-      widget.selectedDepartment != null ||
+      (widget.user.role == UserRole.admin &&
+          widget.selectedDepartment != null) ||
       widget.selectedYear != null;
 
   @override
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
+    final isAdmin = widget.user.role == UserRole.admin;
+    final shortDept = AcademicCatalog.shortDepartmentName(
+      widget.user.department,
+    );
     final filtered = _filterDocuments();
 
     return Column(
       children: [
         PageTopBar(
-          title: 'Explore Library',
-          subtitle: 'Search courses, exams, slides & notes',
+          title: isAdmin ? 'All Resources' : '$shortDept Library',
+          subtitle: isAdmin
+              ? 'Monitor uploads across departments'
+              : '${widget.user.department} • ${widget.user.university}',
           onBack: widget.onBack,
           trailing: _hasActiveFilters
               ? TextButton(
@@ -146,6 +147,16 @@ class _ExploreViewState extends State<ExploreView> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
               children: [
+                if (!isAdmin) ...[
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: InfoBadge(
+                      icon: Icons.lock_outline_rounded,
+                      text: 'Department scope: ${widget.user.department} only',
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                ],
                 TextField(
                   controller: widget.searchController,
                   onChanged: _handleSearchInput,
@@ -155,7 +166,9 @@ class _ExploreViewState extends State<ExploreView> {
                     color: palette.ink,
                   ),
                   decoration: InputDecoration(
-                    hintText: 'Search title, course, lecturer, or topic…',
+                    hintText: isAdmin
+                        ? 'Search title, course, department, or student…'
+                        : 'Search $shortDept title, course, or topic…',
                     prefixIcon: Icon(
                       Icons.search_rounded,
                       color: palette.primary,
@@ -177,52 +190,6 @@ class _ExploreViewState extends State<ExploreView> {
                         : null,
                   ),
                 ),
-                if (widget.searchController.text.trim().isEmpty) ...[
-                  const SizedBox(height: 8),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.only(right: 6),
-                          child: Text(
-                            'Quick:',
-                            style: AppTypography.style(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w600,
-                              color: palette.muted,
-                            ),
-                          ),
-                        ),
-                        ..._suggestions.map(
-                          (term) => Padding(
-                            padding: const EdgeInsets.only(right: 6),
-                            child: ActionChip(
-                              label: Text(
-                                term,
-                                style: AppTypography.style(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: palette.primary,
-                                ),
-                              ),
-                              backgroundColor: palette.primarySoft,
-                              side: BorderSide.none,
-                              visualDensity: VisualDensity.compact,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                              ),
-                              onPressed: () {
-                                widget.searchController.text = term;
-                                _handleSearchInput(term);
-                              },
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
                 const SizedBox(height: 10),
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
@@ -263,13 +230,6 @@ class _ExploreViewState extends State<ExploreView> {
                 const SizedBox(height: 10),
                 LayoutBuilder(
                   builder: (context, constraints) {
-                    final deptDropdown = _FilterDropdown(
-                      hint: 'Department',
-                      value: widget.selectedDepartment,
-                      options: widget.departments,
-                      onChanged: widget.onDepartmentChanged,
-                      allowClear: true,
-                    );
                     final yearDropdown = _FilterDropdown(
                       hint: 'Year',
                       value: widget.selectedYear,
@@ -284,6 +244,24 @@ class _ExploreViewState extends State<ExploreView> {
                       onChanged: (v) {
                         if (v != null) widget.onSortChanged(v);
                       },
+                    );
+
+                    if (!isAdmin) {
+                      return Row(
+                        children: [
+                          Expanded(child: yearDropdown),
+                          const SizedBox(width: 8),
+                          Expanded(child: sortDropdown),
+                        ],
+                      );
+                    }
+
+                    final deptDropdown = _FilterDropdown(
+                      hint: 'Department',
+                      value: widget.selectedDepartment,
+                      options: widget.departments,
+                      onChanged: widget.onDepartmentChanged,
+                      allowClear: true,
                     );
 
                     if (constraints.maxWidth < 360) {
@@ -344,7 +322,9 @@ class _ExploreViewState extends State<ExploreView> {
                   EmptyStateCard(
                     icon: Icons.search_off_rounded,
                     title: 'No matching resources',
-                    message: 'Try adjusting your search keywords, category, or department filters.',
+                    message: isAdmin
+                        ? 'Try adjusting your search keywords or department filters.'
+                        : 'No materials matched inside ${widget.user.department}. Try another search term.',
                     actionLabel: _hasActiveFilters ? 'Clear All Filters' : null,
                     onAction: _hasActiveFilters
                         ? () {
@@ -380,13 +360,16 @@ class _ExploreViewState extends State<ExploreView> {
   }
 
   List<StudyDocument> _filterDocuments() {
+    final isAdmin = widget.user.role == UserRole.admin;
     final query = _appliedQuery.trim().toLowerCase();
     final result = widget.documents.where((doc) {
-      if (widget.user.role != UserRole.admin &&
-          doc.ownerId != widget.user.id &&
-          doc.status != ReviewStatus.approved) {
-        return false;
-      }
+      if (!canAccess(widget.user, doc)) return false;
+      final matchesDept =
+          !isAdmin ||
+          widget.selectedDepartment == null ||
+          doc.department == widget.selectedDepartment;
+      final matchesYear =
+          widget.selectedYear == null || doc.year == widget.selectedYear;
       final matchesSearch =
           query.isEmpty ||
           '${doc.title} ${doc.course} ${doc.description} ${doc.department} ${doc.ownerName} ${doc.fileName} ${doc.category}'
@@ -400,16 +383,11 @@ class _ExploreViewState extends State<ExploreView> {
         doc.fileName,
         widget.selectedFileType,
       );
-      final matchesDept =
-          widget.selectedDepartment == null ||
-          doc.department == widget.selectedDepartment;
-      final matchesYear =
-          widget.selectedYear == null || doc.year == widget.selectedYear;
-      return matchesSearch &&
+      return matchesDept &&
+          matchesYear &&
+          matchesSearch &&
           matchesCategory &&
-          matchesType &&
-          matchesDept &&
-          matchesYear;
+          matchesType;
     }).toList();
 
     result.sort(
