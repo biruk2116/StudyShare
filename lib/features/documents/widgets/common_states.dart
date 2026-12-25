@@ -17,64 +17,72 @@ class SectionHeader extends StatelessWidget {
   final VoidCallback? onAction;
 
   @override
-  Widget build(BuildContext context) => Row(
-    crossAxisAlignment: CrossAxisAlignment.center,
-    children: [
-      Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              title,
-              style: AppTypography.style(
-                fontSize: 17,
-                fontWeight: FontWeight.w800,
-                color: AppColors.navy,
-                letterSpacing: -0.2,
-              ),
-            ),
-            if (subtitle != null) ...[
-              const SizedBox(height: 2),
-              Text(
-                subtitle!,
-                style: AppTypography.style(
-                  fontSize: 12.5,
-                  color: AppColors.muted,
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-      if (actionLabel != null && onAction != null)
-        TextButton(
-          onPressed: onAction,
-          style: TextButton.styleFrom(
-            minimumSize: const Size(44, 36),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
+  Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                actionLabel!,
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: AppTypography.style(
-                  fontSize: 13,
+                  fontSize: 16,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.purple,
+                  color: palette.ink,
+                  letterSpacing: -0.2,
                 ),
               ),
-              const SizedBox(width: 2),
-              const Icon(
-                Icons.arrow_forward_rounded,
-                size: 16,
-                color: AppColors.purple,
-              ),
+              if (subtitle != null) ...[
+                const SizedBox(height: 1),
+                Text(
+                  subtitle!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.style(
+                    fontSize: 12,
+                    color: palette.muted,
+                  ),
+                ),
+              ],
             ],
           ),
         ),
-    ],
-  );
+        if (actionLabel != null && onAction != null)
+          TextButton(
+            onPressed: onAction,
+            style: TextButton.styleFrom(
+              minimumSize: const Size(44, 36),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  actionLabel!,
+                  style: AppTypography.style(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: palette.primary,
+                  ),
+                ),
+                const SizedBox(width: 2),
+                Icon(
+                  Icons.arrow_forward_rounded,
+                  size: 15,
+                  color: palette.primary,
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
 }
 
 class PageTopBar extends StatelessWidget {
@@ -92,59 +100,62 @@ class PageTopBar extends StatelessWidget {
   final Widget? trailing;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-    child: Row(
-      children: [
-        if (onBack != null)
-          IconButton(
-            onPressed: onBack,
-            tooltip: 'Back',
-            icon: const Icon(
-              Icons.arrow_back_ios_new_rounded,
-              size: 20,
-              color: AppColors.navy,
-            ),
-          )
-        else
-          const SizedBox(width: 8),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: onBack != null
-                ? CrossAxisAlignment.center
-                : CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTypography.style(
-                  fontSize: 19,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.navy,
-                  letterSpacing: -0.3,
-                ),
+  Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+      child: Row(
+        children: [
+          if (onBack != null)
+            IconButton(
+              onPressed: onBack,
+              tooltip: 'Back',
+              icon: Icon(
+                Icons.arrow_back_ios_new_rounded,
+                size: 19,
+                color: palette.ink,
               ),
-              if (subtitle != null)
+            )
+          else
+            const SizedBox(width: 6),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: onBack != null
+                  ? CrossAxisAlignment.center
+                  : CrossAxisAlignment.start,
+              children: [
                 Text(
-                  subtitle!,
+                  title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppTypography.style(
-                    fontSize: 12,
-                    color: AppColors.muted,
+                    fontSize: 17.5,
+                    fontWeight: FontWeight.w700,
+                    color: palette.ink,
+                    letterSpacing: -0.2,
                   ),
                 ),
-            ],
+                if (subtitle != null)
+                  Text(
+                    subtitle!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.style(
+                      fontSize: 11.5,
+                      color: palette.muted,
+                    ),
+                  ),
+              ],
+            ),
           ),
-        ),
-        if (trailing != null)
-          trailing!
-        else if (onBack != null)
-          const SizedBox(width: 48),
-      ],
-    ),
-  );
+          if (trailing != null)
+            trailing!
+          else if (onBack != null)
+            const SizedBox(width: 48),
+        ],
+      ),
+    );
+  }
 }
 
 class EmptyStateCard extends StatelessWidget {
@@ -164,60 +175,63 @@ class EmptyStateCard extends StatelessWidget {
   final VoidCallback? onAction;
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: double.infinity,
-    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
-    decoration: BoxDecoration(
-      color: AppColors.card,
-      borderRadius: BorderRadius.circular(AppSpace.cardRadius),
-      border: Border.all(color: AppColors.border),
-    ),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 52,
-          height: 52,
-          decoration: BoxDecoration(
-            color: AppColors.surfaceTint,
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: Icon(icon, size: 26, color: AppColors.purple),
-        ),
-        const SizedBox(height: 12),
-        Text(
-          title,
-          textAlign: TextAlign.center,
-          style: AppTypography.style(
-            fontSize: 15.5,
-            fontWeight: FontWeight.w700,
-            color: AppColors.navy,
-          ),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          message,
-          textAlign: TextAlign.center,
-          style: AppTypography.style(
-            fontSize: 13,
-            height: 1.4,
-            color: AppColors.slate,
-          ),
-        ),
-        if (actionLabel != null && onAction != null) ...[
-          const SizedBox(height: 16),
-          FilledButton.tonal(
-            onPressed: onAction,
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.surfaceTint,
-              foregroundColor: AppColors.purple,
+  Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      decoration: BoxDecoration(
+        color: palette.card,
+        borderRadius: BorderRadius.circular(AppSpace.cardRadius),
+        border: Border.all(color: palette.border),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              color: palette.primarySoft,
+              borderRadius: BorderRadius.circular(14),
             ),
-            child: Text(actionLabel!),
+            child: Icon(icon, size: 24, color: palette.primary),
           ),
+          const SizedBox(height: 12),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: AppTypography.style(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: palette.ink,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: AppTypography.style(
+              fontSize: 13,
+              height: 1.4,
+              color: palette.slate,
+            ),
+          ),
+          if (actionLabel != null && onAction != null) ...[
+            const SizedBox(height: 14),
+            FilledButton.tonal(
+              onPressed: onAction,
+              style: FilledButton.styleFrom(
+                backgroundColor: palette.primarySoft,
+                foregroundColor: palette.primary,
+              ),
+              child: Text(actionLabel!),
+            ),
+          ],
         ],
-      ],
-    ),
-  );
+      ),
+    );
+  }
 }
 
 class LoadingStateView extends StatelessWidget {
@@ -229,32 +243,35 @@ class LoadingStateView extends StatelessWidget {
   final String message;
 
   @override
-  Widget build(BuildContext context) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const SizedBox.square(
-            dimension: 36,
-            child: CircularProgressIndicator(
-              strokeWidth: 3,
-              color: AppColors.purple,
+  Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox.square(
+              dimension: 34,
+              child: CircularProgressIndicator(
+                strokeWidth: 3,
+                color: palette.primary,
+              ),
             ),
-          ),
-          const SizedBox(height: 14),
-          Text(
-            message,
-            style: AppTypography.style(
-              fontSize: 13.5,
-              fontWeight: FontWeight.w500,
-              color: AppColors.slate,
+            const SizedBox(height: 12),
+            Text(
+              message,
+              style: AppTypography.style(
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: palette.slate,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class ErrorStateView extends StatelessWidget {
@@ -299,68 +316,73 @@ class StatSummaryTile extends StatelessWidget {
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => Expanded(
-    child: Container(
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(14),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(14),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(6),
-                      decoration: BoxDecoration(
-                        color: accent.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(8),
+  Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+    return Expanded(
+      child: Container(
+        decoration: BoxDecoration(
+          color: palette.card,
+          borderRadius: BorderRadius.circular(13),
+          border: Border.all(color: palette.border),
+        ),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(13),
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(13),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(5),
+                        decoration: BoxDecoration(
+                          color: accent.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Icon(icon, size: 15, color: accent),
                       ),
-                      child: Icon(icon, size: 16, color: accent),
+                      const Spacer(),
+                      if (onTap != null)
+                        Icon(
+                          Icons.chevron_right_rounded,
+                          size: 16,
+                          color: palette.muted,
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    value,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.style(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                      color: palette.ink,
                     ),
-                    const Spacer(),
-                    if (onTap != null)
-                      const Icon(
-                        Icons.chevron_right_rounded,
-                        size: 16,
-                        color: AppColors.muted,
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  value,
-                  style: AppTypography.style(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.navy,
                   ),
-                ),
-                const SizedBox(height: 1),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.style(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.muted,
+                  const SizedBox(height: 1),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.style(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: palette.muted,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
